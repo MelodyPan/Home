@@ -76,18 +76,26 @@
    else if(!same(envelope.parents,props.parent?[props.parent]:[]))throw invalid();
    return {envelope,document:checked(envelope.data)};
   }
-  // 以實際檔案 ID 建父子關係，拒絕缺漏祖先與循環；revision 則另含當日內容 commit。
+  // 每份每日檔都是完整快照；先選資料集最新日期，不把較早檔案當作載入必要條件。
+  // 舊版含時間戳的檔名仍可使用；名稱被改過時，才使用應用程式的 day 或建立日期。
+  function snapshotDay(meta){
+   const named=/^bookmarks-(\d{4}-\d{2}-\d{2})(?:[T.]|$)/.exec(meta.name||'')?.[1];
+   const day=named||meta.appProperties.day||(Number.isFinite(Date.parse(meta.createdTime))?taipeiDay(meta.createdTime):'');
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(Date.parse(day+'T00:00:00Z'))||new Date(day+'T00:00:00Z').toISOString().slice(0,10)!==day)throw invalid();
+   return day;
+  }
   async function graph(datasetId){
    if(!validId(datasetId))throw invalid();
    const nodes=(await list()).filter(x=>x.appProperties.dataset===datasetId);if(!nodes.length)throw new DriveError('missing','找不到這份雲端書籤；不會自動建立空資料覆蓋。');
-   const ids=new Set(nodes.map(x=>x.id)),parents=new Map();
-   for(const meta of nodes){const p=meta.appProperties;let references=p.parent?[p.parent]:[];if(p.merge==='1')references=(await download(meta)).envelope.parents;
-    if(references.some(id=>!validId(id)||id===meta.id||!ids.has(id)))throw invalid();parents.set(meta.id,references);
+   const days=new Map(nodes.map(meta=>[meta.id,snapshotDay(meta)])),latestDay=[...days.values()].sort().at(-1);
+   const latest=nodes.filter(meta=>days.get(meta.id)===latestDay),ids=new Set(latest.map(meta=>meta.id)),parents=new Map();
+   // 最新日期內仍辨識分支與循環；跨日父關聯只作歷史紀錄，不下載或要求舊檔存在。
+   for(const meta of latest){const p=meta.appProperties;let references=p.parent?[p.parent]:[];if(p.merge==='1')references=(await download(meta)).envelope.parents;
+    if(references.some(id=>!validId(id)||id===meta.id))throw invalid();parents.set(meta.id,references.filter(id=>ids.has(id)));
    }
-   // Validate ancestry iteratively so a damaged graph cannot hide a branch or loop forever.
    const done=new Set();
-   for(const meta of nodes){const visiting=new Set(),stack=[[meta.id,false]];while(stack.length){const [id,exit]=stack.pop();if(done.has(id))continue;if(exit){visiting.delete(id);done.add(id);continue;}if(visiting.has(id))throw invalid();visiting.add(id);stack.push([id,true]);for(const parent of parents.get(id))stack.push([parent,false]);}}
-   const referenced=new Set([...parents.values()].flat()),heads=nodes.filter(x=>!referenced.has(x.id));if(!heads.length)throw invalid();
+   for(const meta of latest){const visiting=new Set(),stack=[[meta.id,false]];while(stack.length){const [id,exit]=stack.pop();if(done.has(id))continue;if(exit){visiting.delete(id);done.add(id);continue;}if(visiting.has(id))throw invalid();visiting.add(id);stack.push([id,true]);for(const parent of parents.get(id))stack.push([parent,false]);}}
+   const referenced=new Set([...parents.values()].flat()),heads=latest.filter(x=>!referenced.has(x.id));if(!heads.length)throw invalid();
    return {nodes,heads,revision:heads.map(revisionKey).sort()};
   }
   const choices=g=>g.heads.map(x=>({id:revisionKey(x),name:x.name,createdTime:x.createdTime}));

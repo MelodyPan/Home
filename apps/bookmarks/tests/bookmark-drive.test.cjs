@@ -73,13 +73,14 @@ test('uncertain upload retries the preallocated file ID and does not create anot
  assert.notDeepEqual(recovered.revision,root.revision);assert.equal(snapshots(api).length,1);
 });
 
-test('missing ancestry, mismatched envelopes and incomplete listing fail closed',async()=>{
+test('complete latest snapshot tolerates missing ancestry; mismatched envelopes and incomplete listing still fail closed',async()=>{
  let time=Date.parse('2026-10-26T07:00:00Z');const api=fakeDrive(),a=store(api,()=>time),root=await a.create(document());
  api.files.get(fileId(root.revision[0])).content.datasetId='wrong';
  await assert.rejects(a.read(root.datasetId),e=>e.code==='invalid');
  api.files.get(fileId(root.revision[0])).content.datasetId=root.datasetId;
  time+=86400000;await a.write(root.datasetId,document(),root.revision);api.files.delete(fileId(root.revision[0]));
- await assert.rejects(a.read(root.datasetId),e=>e.code==='invalid');
+ const recovered=await a.read(root.datasetId);assert.equal(recovered.document.schemaVersion,1);
+ time+=86400000;await a.write(root.datasetId,document(),recovered.revision);assert.equal((await a.read(root.datasetId)).document.schemaVersion,1);
  const incomplete=createDriveStore({token:()=> 'test-token',request:async()=>new Response(JSON.stringify({files:[],incompleteSearch:true}))});
  await assert.rejects(incomplete.listLibraries(),e=>e.code==='invalid');
 });
@@ -177,4 +178,35 @@ test('browser conditional retries recover uncertain writes and keep one daily fi
  const api=fakeDrive({browserMetadata:true}),a=store(api),root=await a.create(document());api.loseReply();
  await assert.rejects(a.write(root.datasetId,document(),root.revision),e=>e.code==='network');
  const saved=await a.write(root.datasetId,document(),root.revision);assert.equal(saved.revision.length,1);assert.equal(snapshots(api).length,1);
+});
+
+
+test('latest dated snapshot is independent of today and ignores broken older branches',async()=>{
+ let time=Date.parse('2026-10-27T04:00:00Z');const api=fakeDrive({browserMetadata:true}),a=store(api,()=>time),root=await a.create(document());
+ time=Date.parse('2026-10-30T04:00:00Z');const latest=await a.write(root.datasetId,document(),root.revision);
+ const old=api.files.get(fileId(root.revision[0]));old.meta.appProperties.parent='missing-ancestor';old.content=null;
+ time=Date.parse('2026-11-06T04:00:00Z');const reconnect=store(api,()=>time),read=await reconnect.read(root.datasetId);
+ assert.deepEqual(read.revision,latest.revision);assert.equal(read.document.schemaVersion,1);
+ const saved=await reconnect.write(root.datasetId,document(),read.revision);assert.equal((await reconnect.read(root.datasetId)).revision[0],saved.revision[0]);
+ assert(snapshots(api).some(x=>x.meta.name==='bookmarks-2026-11-06.json'));
+});
+
+test('latest damaged content does not silently fall back to an older date',async()=>{
+ let time=Date.parse('2026-10-27T04:00:00Z');const api=fakeDrive(),a=store(api,()=>time),root=await a.create(document());
+ time=Date.parse('2026-10-30T04:00:00Z');const latest=await a.write(root.datasetId,document(),root.revision);
+ api.files.get(fileId(latest.revision[0])).content.data.schemaVersion=999;
+ await assert.rejects(a.read(root.datasetId),e=>e.code==='invalid');
+});
+
+test('independent latest-day branches remain explicit conflicts',async()=>{
+ const api=fakeDrive(),a=store(api),root=await a.create(document()),original=api.files.get(fileId(root.revision[0])),branch=structuredClone(original);
+ branch.meta.id='same-day-branch';branch.meta.appProperties.commit='branch-commit';branch.content.commit='branch-commit';api.files.set(branch.meta.id,branch);
+ await assert.rejects(a.read(root.datasetId),e=>e.code==='conflict'&&e.heads.length===2);
+});
+
+test('cycles within the latest date remain invalid',async()=>{
+ const api=fakeDrive(),a=store(api),root=await a.create(document()),original=api.files.get(fileId(root.revision[0])),branch=structuredClone(original);
+ branch.meta.id='cycle-branch';branch.meta.appProperties.commit='branch-commit';branch.content.commit='branch-commit';branch.meta.appProperties.parent=original.meta.id;branch.content.parents=[original.meta.id];api.files.set(branch.meta.id,branch);
+ original.meta.appProperties.parent=branch.meta.id;original.content.parents=[branch.meta.id];
+ await assert.rejects(a.read(root.datasetId),e=>e.code==='invalid');
 });
