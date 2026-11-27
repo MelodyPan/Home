@@ -143,6 +143,7 @@ body[data-page=bookmarks] #toast{color:#fff;font-size:14px;font-weight:500;line-
 .quick-section>.section-caption{flex-wrap:wrap}
 .quick-caption-main{display:flex;align-items:center;gap:16px;min-width:0}
 .quick-caption-main h2{flex-shrink:0;white-space:nowrap}
+.quick-caption-main h2 button{display:flex;align-items:center;gap:4px;padding:0;border:0;background:transparent;color:inherit;font:inherit;letter-spacing:inherit}.quick-caption-main #quick-title{display:flex;align-items:center;gap:8px}.quick-toggle-arrow{font-size:12px}.quick-caption-main button[aria-expanded=false] .quick-toggle-arrow{transform:rotate(-90deg)}
 .quick-caption-main #quick-purpose-filters{flex-wrap:nowrap;flex-shrink:0;margin:0}
 #manage-quick-order{margin-left:auto}
 @media(max-width:740px){.quick-caption-main{gap:10px}}

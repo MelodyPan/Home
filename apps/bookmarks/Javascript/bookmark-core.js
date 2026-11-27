@@ -53,7 +53,7 @@
  }
  function safeWebUrl(url) {try {return ['http:','https:'].includes(new URL(url).protocol);}catch{return false;}}
  // 用途由原始資料夾與目前分類共同決定，避免把中榮項目誤歸為生活用途。
- function getBookmarkPurpose(entry){return String(entry.folder||'').split(' / ').includes('中榮')||['ai','work','dev'].includes(entry.category)?'work':'personal';}
+ function getBookmarkPurpose(entry){return ['work','personal'].includes(entry.purposeOverride)?entry.purposeOverride:String(entry.folder||'').split(' / ').includes('中榮')||['ai','work','dev'].includes(entry.category)?'work':'personal';}
  function countPurposes(entries,state={}){const counts={all:0,work:0,personal:0};for(const entry of selectBookmarks(entries,{...state,purpose:'all'})){counts.all++;counts[getBookmarkPurpose(entry)]++;}return counts;}
  // 以完整網址字串計數，不省略參數、大小寫或片段，也不直接合併資料。
  // 呼叫端應傳入已套用刪除紀錄的清單，讓已刪除書籤不影響重複判定。
@@ -130,6 +130,8 @@
    if(data.categoryOrder!==undefined){if(!Array.isArray(data.categoryOrder)||data.categoryOrder.length!==CATEGORIES.length||new Set(data.categoryOrder).size!==CATEGORIES.length||data.categoryOrder.some(id=>!CATEGORIES.some(c=>c.id===id)))warning=true;else categoryOrder=[...data.categoryOrder];}
    const categoryOverrides={};
    if(data.categoryOverrides!==undefined){if(!data.categoryOverrides||typeof data.categoryOverrides!=='object'||Array.isArray(data.categoryOverrides))warning=true;else for(const [id,category] of Object.entries(data.categoryOverrides)){if(!['__proto__','constructor','prototype'].includes(id)&&CATEGORIES.some(c=>c.id===category))categoryOverrides[id]=category;else warning=true;}}
+   const purposeOverrides={};
+   if(data.purposeOverrides!==undefined){if(!data.purposeOverrides||typeof data.purposeOverrides!=='object'||Array.isArray(data.purposeOverrides))warning=true;else for(const [id,purpose] of Object.entries(data.purposeOverrides)){if(id&&!['__proto__','constructor','prototype'].includes(id)&&['work','personal'].includes(purpose))purposeOverrides[id]=purpose;else warning=true;}}
    const statusOverrides={};
    if(data.statusOverrides!==undefined){if(!data.statusOverrides||typeof data.statusOverrides!=='object'||Array.isArray(data.statusOverrides))warning=true;else for(const [id,status] of Object.entries(data.statusOverrides)){if(!['__proto__','constructor','prototype'].includes(id)&&Object.hasOwn(STATUS,status))statusOverrides[id]=status;else warning=true;}}
    const urlChecks={};
@@ -137,7 +139,7 @@
    const workSubcategories=[],workSubcategoryAssignments={};const workIds=new Set(),workNames=new Set();
    if(data.workSubcategories!==undefined){if(!Array.isArray(data.workSubcategories))warning=true;else for(const item of data.workSubcategories){try{if(!item||!validWorkSubcategoryId(item.id)||workIds.has(item.id))throw Error('invalid');const name=normalizeWorkSubcategoryName(item.name),key=(item.category||'work')+':'+name.toLocaleLowerCase();if(item.category!==undefined&&!['work','dev'].includes(item.category))throw Error('invalid parent');if(workNames.has(key))throw Error('duplicate');workSubcategories.push({id:item.id,name,...(item.category?{category:item.category}:{})});workIds.add(item.id);workNames.add(key);}catch{warning=true;}}}
    if(data.workSubcategoryAssignments!==undefined){if(!data.workSubcategoryAssignments||typeof data.workSubcategoryAssignments!=='object'||Array.isArray(data.workSubcategoryAssignments))warning=true;else for(const [id,target]of Object.entries(data.workSubcategoryAssignments)){if(!['__proto__','constructor','prototype'].includes(id)&&workIds.has(target))workSubcategoryAssignments[id]=target;else warning=true;}}
-   return {changes:{added,deletedIds,...(quickOrder?{quickOrder}:{}),...(Object.keys(entryOverrides).length?{entryOverrides}:{}),...(categoryOrder?{categoryOrder}:{}),...(workSubcategories.length?{workSubcategories}:{}),...(Object.keys(workSubcategoryAssignments).length?{workSubcategoryAssignments}:{}),...(Object.keys(urlChecks).length?{urlChecks}:{}),...(Object.keys(statusOverrides).length?{statusOverrides}:{}),...(Object.keys(categoryOverrides).length?{categoryOverrides}:{})},warning:warning||deletedIds.length!==data.deletedIds.length};
+   return {changes:{added,deletedIds,...(quickOrder?{quickOrder}:{}),...(Object.keys(entryOverrides).length?{entryOverrides}:{}),...(categoryOrder?{categoryOrder}:{}),...(workSubcategories.length?{workSubcategories}:{}),...(Object.keys(workSubcategoryAssignments).length?{workSubcategoryAssignments}:{}),...(Object.keys(urlChecks).length?{urlChecks}:{}),...(Object.keys(statusOverrides).length?{statusOverrides}:{}),...(Object.keys(categoryOverrides).length?{categoryOverrides}:{}),...(Object.keys(purposeOverrides).length?{purposeOverrides}:{})},warning:warning||deletedIds.length!==data.deletedIds.length};
   }catch{return empty();}
  }
  function updateBookmarkCategory(changes,entry,category){
@@ -147,6 +149,7 @@
   const workSubcategoryAssignments={...changes.workSubcategoryAssignments};const assigned=(changes.workSubcategories||[]).find(s=>s.id===workSubcategoryAssignments[entry.id]);if(category!=='original'&&assigned&&(assigned.category||'work')!==category)delete workSubcategoryAssignments[entry.id];
   return {...changes,categoryOverrides,...(changes.workSubcategoryAssignments?{workSubcategoryAssignments}:{})};
  }
+ function updateBookmarkPurpose(changes,entry,purpose){if(!['auto','work','personal'].includes(purpose))throw new Error('請選擇有效的用途。');const purposeOverrides={...changes.purposeOverrides};if(purpose==='auto')delete purposeOverrides[entry.id];else purposeOverrides[entry.id]=purpose;return {...changes,purposeOverrides};}
  function updateBookmarkStatus(changes,entry,status){if(status!=='original'&&!Object.hasOwn(STATUS,status))throw new Error('請選擇有效的網址狀態。');const statusOverrides={...changes.statusOverrides};if(status==='original')delete statusOverrides[entry.id];else statusOverrides[entry.id]=status;return {...changes,statusOverrides};}
  function validWorkSubcategoryId(id){return typeof id==='string'&&/^work-sub-[a-zA-Z0-9-]{1,80}$/.test(id);}
  function normalizeWorkSubcategoryName(value){if(typeof value!=='string')throw new Error('請輸入分類名稱。');const name=value.normalize('NFC').trim();if(!name||name.length>40||/[\r\n\t]/.test(name))throw new Error('分類名稱請填寫 1 至 40 個字。');return name;}
@@ -167,7 +170,8 @@
   const category=Object.hasOwn(changes.categoryOverrides||{},e.id)?changes.categoryOverrides[e.id]:null;
   const categorized=category&&CATEGORIES.some(c=>c.id===category)&&(!String(e.folder||'').split(' / ').includes('中榮')||['ai','work','dev'].includes(category))?{...e,category}:e;
   const status=Object.hasOwn(changes.statusOverrides||{},e.id)?changes.statusOverrides[e.id]:null;
-  const current=status&&Object.hasOwn(STATUS,status)?{...categorized,status,code:0,reason:'手動標記：'+STATUS[status].label,statusSource:'manual'}:categorized;
+  const currentBase=status&&Object.hasOwn(STATUS,status)?{...categorized,status,code:0,reason:'手動標記：'+STATUS[status].label,statusSource:'manual'}:categorized;
+  const purpose=changes.purposeOverrides?.[e.id];const current=['work','personal'].includes(purpose)?{...currentBase,purposeOverride:purpose}:currentBase;
   const sub=(changes.workSubcategories||[]).find(c=>c.id===changes.workSubcategoryAssignments?.[e.id]);return sub&&current.category===(sub.category||'work')?{...current,workSubcategory:sub.id,workSubcategoryName:sub.name,workSubcategoryOrder:changes.workSubcategories.indexOf(sub)}:current;
  });}
  // 匯出 Chrome 可匯入的 Netscape HTML，並對名稱及網址做 HTML 跳脫。
@@ -201,5 +205,5 @@
  const shippedIcons=Object.freeze({'chatgpt.com':'images/icons/chatgpt.ico','www.chatgpt.com':'images/icons/chatgpt.ico','chat.openai.com':'images/icons/chatgpt.ico','gemini.google.com':'images/icons/gemini.png'});
  function bookmarkIconSources(raw,icons={}){let url;try{url=new URL(raw);}catch{return [];}if(!['http:','https:'].includes(url.protocol)||url.username||url.password)return [];const embedded=Object.hasOwn(icons,raw)?icons[raw]:null;return [...(Object.hasOwn(shippedIcons,url.hostname)?[shippedIcons[url.hostname]]:[]),...(validEmbeddedIcon(embedded)?[embedded]:[]),new URL('/favicon.ico',url).href];}
 
- return {countDuplicateUrls,updateBookmarkDetails,batchUpdateBookmarkCategories,extractBookmarkIcons,bookmarkIconSources,orderedCategories,moveCategory,moveWorkSubcategory,prioritizeWorkSearchResults,CATEGORIES,STATUS,FAVORITES_KEY,LIBRARY_KEY,decode,parseBookmarks,classify,safeWebUrl,getBookmarkPurpose,countPurposes,selectBookmarks,listOriginalFolders,countStatuses,loadFavorites,createManualBookmark,loadLibraryChanges,mergeLibrary,updateBookmarkCategory,updateBookmarkStatus,createChromeBookmarkHtml,createWorkSubcategory,renameWorkSubcategory,removeWorkSubcategory,assignWorkSubcategory};
+ return {countDuplicateUrls,updateBookmarkDetails,batchUpdateBookmarkCategories,extractBookmarkIcons,bookmarkIconSources,orderedCategories,moveCategory,moveWorkSubcategory,prioritizeWorkSearchResults,CATEGORIES,STATUS,FAVORITES_KEY,LIBRARY_KEY,decode,parseBookmarks,classify,safeWebUrl,getBookmarkPurpose,countPurposes,selectBookmarks,listOriginalFolders,countStatuses,loadFavorites,createManualBookmark,loadLibraryChanges,mergeLibrary,updateBookmarkCategory,updateBookmarkPurpose,updateBookmarkStatus,createChromeBookmarkHtml,createWorkSubcategory,renameWorkSubcategory,removeWorkSubcategory,assignWorkSubcategory};
 });
