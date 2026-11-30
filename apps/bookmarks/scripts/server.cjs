@@ -35,7 +35,8 @@ function createBookmarkServer(root=path.resolve(__dirname,'..'),options={}){
    if(!basePath&&req.method==='GET'&&req.url==='/images/logo.png'){send(200,await fs.readFile(path.resolve(__dirname,'../../../images/logo.png')),'image/png');return;}
    const iconTypes={'/images/icons/chatgpt.ico':'image/x-icon','/images/icons/gemini.png':'image/png'};
    if(req.method==='GET'&&Object.hasOwn(iconTypes,req.url)){send(200,await fs.readFile(path.join(root,req.url.slice(1))),iconTypes[req.url]);return;}
-   if(req.method==='GET'&&assets.includes(req.url)){send(200,await fs.readFile(path.join(root,req.url.slice(1))),'application/javascript; charset=utf-8');return;}
+   const assetPath=new URL(req.url,'http://127.0.0.1').pathname;
+   if(req.method==='GET'&&assets.includes(assetPath)){send(200,await fs.readFile(path.join(root,assetPath.slice(1))),'application/javascript; charset=utf-8');return;}
    if(req.method==='GET'&&['/','/index.html'].includes(req.url)){send(302,'','text/html; charset=utf-8',{Location:'/bookmarks.html'});return;}
    if(req.method==='GET'&&req.url==='/bookmarks.html'){send(200,await fs.readFile(path.join(root,'bookmarks.html')),'text/html; charset=utf-8');return;}
    if(await options.handleAdditional?.(req,res,{stopping}))return;
