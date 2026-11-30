@@ -56,7 +56,7 @@
  <section id="growth-cloud-conflict" hidden><h3>選擇要繼續使用的版本</h3><p class="form-note">其他裝置已更新相簿。未同步草稿保留在此分頁，請先下載需要保留的版本，再選擇要使用的內容。</p><label for="growth-cloud-version">版本</label><select id="growth-cloud-version"></select><div class="growth-cloud-actions"><button type="button" id="growth-cloud-use-version" class="outline-button">使用選取版本</button><button type="button" id="growth-cloud-version-backup" class="text-button">下載選取版本</button></div></section>
  <section><h3>建立與匯入</h3><p class="form-note">匯入會建立獨立雲端相簿，不取代原有資料。上傳前會確認孩子、故事和照片數量。</p><button type="button" id="growth-cloud-new" class="outline-button" hidden>建立空白相簿</button><div class="growth-cloud-imports"><label for="growth-cloud-folder">從舊相簿資料夾匯入<input type="file" id="growth-cloud-folder" webkitdirectory multiple disabled></label><label for="growth-cloud-import">從完整備份匯入<input type="file" id="growth-cloud-import" accept=".growth" disabled></label></div><p class="form-note">舊資料請選擇含 growth-data.json 及 growth-photos 的資料夾。原始檔案會保留。</p></section>
  <section><h3>備份</h3><button type="button" id="growth-cloud-backup" class="outline-button" disabled>下載完整相簿備份</button><p class="form-note">包含紀錄、照片與目前有效的表單草稿，下載為 .growth 檔，可在這裡重新匯入。照片讀取失敗時會中止，避免漏掉照片。</p></section>
- <p class="form-note">每月一份完整紀錄，同月更新，跨月有修改才建立新檔。照片獨立保存於私人 Drive，不公開分享。閒置 10 分鐘會登出；未同步內容請先備份，關閉分頁後無法恢復。</p>
+ <p class="form-note">每月一份完整紀錄，同月更新，跨月有修改才建立新檔。照片獨立保存於私人 Drive，不公開分享。不因閒置自動登出；Google 授權到期時，草稿仍保留在此分頁，可重新連接原帳號後再儲存。關閉或重新整理前，請先儲存或備份。</p>
 </dialog>
 <dialog id="save-progress-dialog" class="save-progress-dialog" aria-labelledby="save-progress-title" aria-describedby="save-progress-note">
  <p class="eyebrow">KEEPING YOUR MEMORIES</p><h2 id="save-progress-title">正在儲存回憶</h2>

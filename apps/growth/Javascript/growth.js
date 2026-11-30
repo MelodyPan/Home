@@ -391,5 +391,5 @@ function refreshPhotoPreviews(){
  for(const draft of state.draft)if(draft.id&&!draft.localPreview)draft.preview=photoUrl(draft.id);
  if($('record-dialog').open)renderDraft();render();
 }
-cloud=GrowthCloudUI.mount({onDocument:document=>{state.data=document;render();},onState:current=>{cloudReady=current.editable;controls();if(current.error)status(current.error.message,true);else status('');},onClear:clearPrivateView,onPhotos:refreshPhotoPreviews,hasEdits:()=>state.dirty||state.busy||$('child-dialog').open||$('record-dialog').open,getDraft:backupDraft});
+cloud=GrowthCloudUI.mount({onDocument:document=>{state.data=document;render();},onState:current=>{cloudReady=current.editable;controls();if(current.error){status(current.error.message,true);if(current.error.code==='auth')for(const name of ['child','record'])if($(name+'-dialog').open)$(name+'-error').textContent=current.error.message;}else status('');},onClear:clearPrivateView,onPhotos:refreshPhotoPreviews,hasEdits:()=>state.dirty||state.busy||$('child-dialog').open||$('record-dialog').open,getDraft:backupDraft});
 })();

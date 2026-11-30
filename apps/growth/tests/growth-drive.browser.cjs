@@ -10,13 +10,15 @@ process.chdir(path.resolve(__dirname,'../../..'));
  const server=createGrowthServer(path.resolve('apps/growth'));await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  let browser,page;try{
   browser=await chromium.launch({headless:true,...(process.env.BROWSER_CHANNEL?{channel:process.env.BROWSER_CHANNEL}:{})});
-  const context=await browser.newContext({acceptDownloads:true,hasTouch:true,isMobile:true}),api=fakeDrive({browserMetadata:true}),errors=[];page=await context.newPage();let failSaves=false,holdPhoto=null,holdSnapshot=null,holdRead=null;
+  const context=await browser.newContext({acceptDownloads:true,hasTouch:true,isMobile:true}),api=fakeDrive({browserMetadata:true}),errors=[];page=await context.newPage();let failSaves=false,holdPhoto=null,holdSnapshot=null,holdRead=null,wrongAccount=false;
+  await page.addInitScript(()=>{const current=new Date(),base=Date.UTC(current.getFullYear(),current.getMonth(),15,4);window.growthTestOffset=0;Date.now=()=>base+window.growthTestOffset;});
   page.on('pageerror',error=>errors.push(error.message));page.on('dialog',dialog=>dialog.accept());
   await context.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'application/javascript',body:`window.google={accounts:{oauth2:{initTokenClient(options){return {requestAccessToken(){options.callback({access_token:'test-token',expires_in:3600});}}},hasGrantedAllScopes(){return true;}}}};`}));
   await context.route('**/Javascript/site-config.js',route=>route.fulfill({contentType:'application/javascript',body:'window.BookmarksConfig={mode:"drive",googleClientId:"123-browser.apps.googleusercontent.com"};'}));
   await context.route('https://www.googleapis.com/**',async route=>{
    const req=route.request(),headers=req.headers(),options={method:req.method(),headers:{Authorization:headers.authorization,...(headers['content-type']?{'Content-Type':headers['content-type']}:{ }),...(headers['if-match']?{'If-Match':headers['if-match']}:{})}};
    const bytes=req.postDataBuffer();if(bytes)options.body=headers['content-type']?.startsWith('multipart/')?new Blob([bytes]):bytes.toString();
+   if(wrongAccount&&req.url().includes('/about?')){await route.fulfill({contentType:'application/json',body:JSON.stringify({user:{permissionId:'other-account',emailAddress:'other@example.test'}})});return;}
    if(holdRead&&req.method()==='GET'&&req.url().includes('alt=media'))await holdRead;
    if(holdPhoto&&req.url().includes('/upload/')&&headers['content-type']?.startsWith('multipart/'))await holdPhoto;
    if(holdSnapshot&&req.url().includes('/upload/')&&!headers['content-type']?.startsWith('multipart/'))await holdSnapshot;
@@ -53,6 +55,8 @@ process.chdir(path.resolve(__dirname,'../../..'));
   const progressBox=await page.locator('#save-progress-dialog').boundingBox();assert.ok(progressBox.x>=0&&progressBox.x+progressBox.width<=390);
   assert.equal(await page.locator('#record-form button[type=submit]').isDisabled(),true);
   await page.keyboard.press('Escape');assert.equal(await page.locator('#save-progress-dialog').isVisible(),true);
+  await page.evaluate(()=>{window.growthTestOffset=11*60*1000;window.dispatchEvent(new Event('focus'));});
+  assert.equal(await page.locator('#record-dialog').isVisible(),true);assert.equal(await page.locator('#record-title').inputValue(),'第一個故事');
   releasePhoto();holdPhoto=null;
   await page.waitForFunction(()=>document.querySelector('#save-progress-message').textContent.includes('同步紀錄'));
   assert.equal(await page.locator('#save-progress-bar').getAttribute('value'),null);
@@ -118,7 +122,16 @@ process.chdir(path.resolve(__dirname,'../../..'));
   // A remote change while an untouched edit dialog is open must produce conflict, not silently rebase old fields.
   await page.locator('#edit-current').click();const other=createDriveStore({request:api.request,token:()=> 'test-token'}),dataset=snapshots()[0].meta.appProperties.dataset,remote=await other.read(dataset);
   remote.document.records[0].story='另一台裝置故事';await other.write(dataset,remote.document,remote.revision);
-  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.locator('#record-milestone').fill('想保留的里程碑');await page.locator('#record-form button[type=submit]').click();
+  await page.locator('#record-milestone').fill('想保留的里程碑');
+  await page.evaluate(()=>{window.growthTestOffset=3600001;window.dispatchEvent(new Event('focus'));});
+  await page.waitForFunction(()=>document.querySelector('#record-error').textContent.includes('授權已到期'));
+  assert.equal(await page.locator('#record-dialog').isVisible(),true);assert.equal(await page.locator('#record-milestone').inputValue(),'想保留的里程碑');assert.equal(await page.locator('#draft-photos .draft-photo').count(),1);
+  await page.locator('#record-dialog [data-growth-manage]').click();wrongAccount=true;await page.locator('#growth-cloud-connect').click();
+  await page.waitForFunction(()=>document.querySelector('#growth-cloud-message').textContent.includes('原本的 Google 帳號'));
+  assert.equal(await page.locator('#record-milestone').inputValue(),'想保留的里程碑');
+  wrongAccount=false;await page.locator('#growth-cloud-connect').click();await page.waitForFunction(()=>!document.querySelector('#growth-cloud-connect').disabled&&document.querySelector('#growth-cloud-message').textContent.includes('已同步'));
+  await page.locator('#growth-cloud-close').click();assert.equal(await page.locator('#record-dialog').isVisible(),true);assert.equal(await page.locator('#record-milestone').inputValue(),'想保留的里程碑');
+  await page.locator('#record-form button[type=submit]').click();
   await page.locator('#growth-cloud-conflict').waitFor({state:'visible'});assert.equal(await page.locator('#record-dialog').isVisible(),true);
   await page.locator('#growth-cloud-version').selectOption({index:0});
   await page.locator('#growth-cloud-use-version').click();await page.waitForFunction(()=>document.querySelector('#growth-cloud-message').textContent.includes('已同步'));await page.locator('#growth-cloud-close').click();

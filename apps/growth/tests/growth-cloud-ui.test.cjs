@@ -2,9 +2,10 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 function setup(signedIn=false){
  const elements=new Map();class Element{constructor(){this.textContent='';this.value='';this.options=[];this.listeners={};this.open=false;}addEventListener(name,fn){this.listeners[name]=fn;}replaceChildren(){this.options=[];}append(el){this.options.push(el);}showModal(){this.open=true;}close(){this.open=false;}setAttribute(){} }
  const get=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id);};
- let token,read=0,clear=0,session,now=1000;const events={},callbacks=[],store={reset(){},readPhoto:async()=>new Blob(['photo']),uploadPhoto:async()=>({id:'photo.jpg',fileId:'drive-id'})};
- const context={console,Blob,URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},Date:class extends Date{static now(){return now;}},setInterval:fn=>callbacks.push(fn),setTimeout,clearTimeout,navigator:{onLine:true},confirm:()=>true,Option:Element,document:{getElementById:get,createElement:()=>new Element(),addEventListener(name,fn){events[name]=fn;},querySelectorAll:()=>[],hidden:false},window:{addEventListener(){},sessionStorage:{}},BookmarksConfig:{googleClientId:'test'},BookmarkLogin:{createLoginCache:()=>({read:()=>signedIn?{token:'test-token',expires:1000000,active:1000}:null,clear(){},save(){}})},GrowthData:{validate:value=>structuredClone(value),empty:()=>({schemaVersion:1,children:[],records:[]})},GrowthDrive:{createDriveStore:options=>{token=options.token;return store;}},BookmarkCloud:{createCloudSession:options=>{session={state:{phase:'ready',account:{id:'a'},document:{schemaVersion:1,children:[],records:[]},revision:['old'],libraries:[],heads:[],online:true,pending:0},setOnline(){},connect:async({resume})=>{await options.authorize({resume});options.onChange(session.state);},save:async document=>{session.state.document=document;session.state.phase='error';session.state.error=new Error('failed save');session.state.draft=document;options.onChange(session.state);},disconnect:async()=>{session.state.phase='disconnected';session.state.document=null;options.onChange(session.state);},get hasUnsaved(){return !!this.state.draft;}};session.update=()=>options.onChange(session.state);return session;}}};
- vm.createContext(context);vm.runInContext(fs.readFileSync('Javascript/growth-cloud-ui.js','utf8'),context);const mounted=context.GrowthCloudUI.mount({onDocument:()=>read++,onState(){},onClear:()=>clear++,onPhotos(){},hasEdits:()=>false,getDraft:()=>null});return {mounted,session,get,token,read:()=>read,clear:()=>clear,callbacks,events};
+ let token,read=0,clear=0,session,now=1000,edits=false,accountId='a',expiresIn=3600;const events={},callbacks=[],store={account:async()=>({id:accountId,email:accountId+'@example.test'}),reset(){},readPhoto:async()=>new Blob(['photo']),uploadPhoto:async()=>({id:'photo.jpg',fileId:'drive-id'})};
+ const context={console,Blob,crypto:require('node:crypto').webcrypto,URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},Date:class extends Date{static now(){return now;}},setInterval:fn=>callbacks.push(fn),setTimeout,clearTimeout,navigator:{onLine:true},confirm:()=>true,Option:Element,document:{getElementById:get,createElement:()=>new Element(),addEventListener(name,fn){events[name]=fn;},querySelectorAll:()=>[],hidden:false},window:{addEventListener(){},sessionStorage:{}},BookmarksConfig:{googleClientId:'test'},BookmarkLogin:{createLoginCache:()=>({read:()=>signedIn?{token:'test-token',expires:1000000,active:1000}:null,clear(){},save(){}})},GrowthData:{validate:value=>structuredClone(value),empty:()=>({schemaVersion:1,children:[],records:[]})},GrowthDrive:{createDriveStore:options=>{token=options.token;return store;}},BookmarkCloud:{createCloudSession:options=>{session={state:{phase:'ready',account:{id:'a'},document:{schemaVersion:1,children:[],records:[]},revision:['old'],libraries:[],heads:[],online:true,pending:0},setOnline(){},connect:async({resume=false}={})=>{if(!resume)options.clearAuthorization();session.state.phase='connecting';options.onChange(session.state);try{await options.authorize({resume});session.state.account=await store.account();session.state.phase='ready';}catch(error){options.clearAuthorization();session.state.phase='error';session.state.error=error;}options.onChange(session.state);},save:async document=>{session.state.document=document;session.state.phase='error';session.state.error=new Error('failed save');session.state.draft=document;options.onChange(session.state);},disconnect:async()=>{session.state.phase='disconnected';session.state.document=null;options.onChange(session.state);},get hasUnsaved(){return !!this.state.draft;}};session.update=()=>options.onChange(session.state);return session;}}};
+ context.google={accounts:{oauth2:{initTokenClient:options=>({requestAccessToken(){options.callback({access_token:'renewed-token',expires_in:expiresIn});}}),hasGrantedAllScopes:()=>true}}};
+ vm.createContext(context);vm.runInContext(fs.readFileSync('Javascript/growth-cloud-ui.js','utf8'),context);const mounted=context.GrowthCloudUI.mount({onDocument:()=>read++,onState(){},onClear:()=>clear++,onPhotos(){},hasEdits:()=>edits,getDraft:()=>null});return {mounted,session,get,token,store,setNow:value=>now=value,setEdits:value=>edits=value,setAccount:value=>accountId=value,setExpiresIn:value=>expiresIn=value,read:()=>read,clear:()=>clear,callbacks,events};
 }
 test('failed cloud saves reject instead of letting album forms close as if saved',async()=>{
  const view=setup(true);await new Promise(resolve=>setImmediate(resolve));assert.equal(view.mounted.editable,true);
@@ -23,6 +24,53 @@ test('unconnected albums never fetch private photos or enable edits',()=>{
 
 test('activity works with the shared login cache that no longer exposes touch',async()=>{
  const view=setup(true);await new Promise(resolve=>setImmediate(resolve));assert.doesNotThrow(()=>view.events.pointerdown());
+});
+
+test('十多分鐘沒有觸控仍保留有效授權，不自行登出',async()=>{
+ const view=setup(true);await new Promise(resolve=>setImmediate(resolve));const cleared=view.clear();
+ view.setNow(602000);await view.callbacks[0]();
+ assert.equal(view.token(),'test-token');assert.equal(view.mounted.editable,true);assert.equal(view.clear(),cleared);
+});
+
+test('上傳跨過原本十分鐘閒置界線，不清除照片草稿且可完成',async()=>{
+ const view=setup(true);await new Promise(resolve=>setImmediate(resolve));view.setEdits(true);
+ let finish;view.store.uploadPhoto=()=>new Promise(resolve=>finish=resolve);const cleared=view.clear(),upload=view.mounted.uploadPhoto(new Blob(['photo']),'photo.jpg');
+ view.setNow(602000);await view.callbacks[0]();finish({id:'photo.jpg',fileId:'drive-id'});
+ assert.equal((await upload).id,'photo.jpg');assert.equal(view.clear(),cleared);
+});
+
+test('Google 授權真正到期只停用雲端操作，不清空編輯表單或草稿',async()=>{
+ const view=setup(true);await new Promise(resolve=>setImmediate(resolve));view.setEdits(true);const cleared=view.clear();
+ view.setNow(1000001);await view.callbacks[0]();
+ assert.equal(view.token(),'');assert.equal(view.mounted.editable,false);assert.equal(view.clear(),cleared);assert.match(view.get('growth-cloud-message').textContent,/保留/);
+});
+
+test('授權到期後可帶著未存表單重新連接原帳號，恢復儲存',async()=>{
+ const view=setup(true);await new Promise(resolve=>setImmediate(resolve));view.setEdits(true);const cleared=view.clear();view.setNow(1000001);await view.callbacks[0]();
+ view.get('growth-cloud-connect').listeners.click();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(view.token(),'renewed-token');assert.equal(view.mounted.editable,true);assert.equal(view.clear(),cleared);
+});
+
+test('表單重連選到不同 Google 帳號時停止，不清掉原草稿',async()=>{
+ const view=setup(true);await new Promise(resolve=>setImmediate(resolve));view.setEdits(true);const cleared=view.clear();view.setNow(1000001);await view.callbacks[0]();view.setAccount('other');
+ view.get('growth-cloud-connect').listeners.click();await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(view.mounted.editable,false);assert.equal(view.session.state.account.id,'a');assert.equal(view.clear(),cleared);assert.match(view.get('growth-cloud-message').textContent,/原.*帳號/);
+});
+
+test('採用 Google 實際 token 秒數，不額外提早三十秒失效',async()=>{
+ const view=setup();view.setExpiresIn(20);view.get('growth-cloud-connect').listeners.click();await new Promise(resolve=>setImmediate(resolve));
+ view.setNow(20000);await view.callbacks[0]();assert.equal(view.token(),'renewed-token');
+ view.setNow(21000);await view.callbacks[0]();assert.equal(view.token(),'');
+});
+
+test('上傳途中真正到期仍保留草稿與照片識別碼，原帳號重連可重試',async()=>{
+ const view=setup(true);await new Promise(resolve=>setImmediate(resolve));view.setEdits(true);const cleared=view.clear(),ids=[];
+ let finish;view.store.uploadPhoto=async(blob,id)=>{ids.push(id);if(ids.length===1)await new Promise(resolve=>finish=resolve);return {id,fileId:'drive-id'};};
+ const blob=new Blob(['photo'],{type:'image/jpeg'}),upload=view.mounted.uploadPhoto(blob),failed=assert.rejects(upload,/授權已到期/);
+ view.setNow(1000001);await view.callbacks[0]();assert.equal(view.get('growth-cloud-connect').disabled,true);finish();await failed;
+ assert.equal(view.clear(),cleared);assert.equal(view.get('growth-cloud-connect').disabled,false);
+ view.get('growth-cloud-connect').listeners.click();await new Promise(resolve=>setImmediate(resolve));await view.mounted.uploadPhoto(blob);
+ assert.equal(ids[1],ids[0]);assert.equal(view.clear(),cleared);
 });
 
 test('album manager remains reachable during connection, loading and pending saves',async()=>{
