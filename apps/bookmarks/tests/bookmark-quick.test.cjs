@@ -8,3 +8,9 @@ test('favorite order moves, skips removed favorites, and survives Drive JSON rou
  assert.deepEqual(orderedFavorites(entries,favorites,restored.changes.quickOrder).map(e=>e.id),['manual-a','manual-c','manual-b']);
  assert.deepEqual(orderedFavorites(entries,['manual-b','manual-c'],restored.changes.quickOrder).map(e=>e.id),['manual-c','manual-b']);
 });
+test('moving within one purpose skips other entries and preserves their relative order',()=>{
+ const entries=['a','b','c','d'].map(id=>createManualBookmark({title:id,url:'https://example.com/'+id},'manual-'+id,1)),favorites=entries.map(e=>e.id);
+ const changes=moveQuick(entries,favorites,{added:entries,deletedIds:[],quickOrder:favorites},'manual-c',-1,['manual-a','manual-c']);
+ assert.deepEqual(changes.quickOrder,['manual-c','manual-b','manual-a','manual-d']);
+ assert.deepEqual(moveQuick(entries,favorites,changes,'manual-c',-1,['manual-a','manual-c']),changes);
+});
