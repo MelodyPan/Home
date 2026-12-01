@@ -100,9 +100,9 @@ process.chdir(path.resolve(__dirname,'../../..'));
   await page.locator('#child-select').selectOption(originalChild,{force:true});assert.equal(await page.locator('#album-view').isVisible(),false);
   await page.locator('#child-select').selectOption(targetChild,{force:true});await page.locator('#edit-current').click();await page.locator('#record-child-select').selectOption(originalChild,{force:true});await page.locator('#record-form button[type=submit]').click();await page.locator('#record-dialog').waitFor({state:'hidden'});
   const snapshots=()=>[...api.files.values()].filter(file=>file.meta.mimeType==='application/json');assert.equal(snapshots().length,1);assert.match(snapshots()[0].meta.name,/^growth-\d{4}-\d{2}\.json$/);
-  await page.locator('#growth-login').click();const downloading=page.waitForEvent('download');await page.locator('#growth-cloud-backup').click();const download=await downloading,blob=new Blob([await fs.readFile(await download.path())]),backup=await decode(blob);
+  assert.equal(await page.locator('#growth-login').textContent(),'登出');await page.locator('#add-record').click();await page.locator('#record-dialog [data-growth-manage]').click();const downloading=page.waitForEvent('download');await page.locator('#growth-cloud-backup').click();const download=await downloading,blob=new Blob([await fs.readFile(await download.path())]),backup=await decode(blob);
   assert.equal(backup.document.records[0].title,'第一個故事');assert.equal(backup.photos.size,2);assert.equal(backup.document.records[0].maternalWeightKg,62.5);assert.equal(backup.document.records[0].maternalSystolic,118);assert.equal(backup.document.children[0].dueDate,'2027-04-23');assert.equal(backup.document.children[0].birthday,'2026-10-30');
-  await page.locator('#growth-cloud-close').click();
+  await page.locator('#growth-cloud-close').click();await page.locator('#record-dialog [data-close]').first().click();
   // Slow session restoration must leave the manager accessible, with status and locked cloud actions.
   let releaseRead;holdRead=new Promise(resolve=>releaseRead=resolve);await page.reload();
   await page.waitForFunction(()=>document.querySelector('#growth-login').getAttribute('aria-busy')==='true');
@@ -141,14 +141,14 @@ process.chdir(path.resolve(__dirname,'../../..'));
   await page.locator('#save-progress-dialog').waitFor({state:'hidden'});assert.equal(await page.locator('#child-dialog').isVisible(),true);assert.equal(await page.locator('#child-name').inputValue(),'待同步名字');
   await page.locator('#child-dialog [data-growth-manage]').click();failSaves=false;await page.locator('#growth-cloud-retry').click();await page.waitForFunction(()=>document.querySelector('#growth-cloud-message').textContent.includes('已同步'));
   await page.locator('#growth-cloud-close').click();assert.match(await page.locator('#child-summary').textContent(),/待同步名字/);assert.equal(await page.locator('#child-dialog').isVisible(),false);
-  await page.locator('#growth-login').click();await page.locator('#growth-cloud-disconnect').click();assert.equal(await page.locator('#add-child').isDisabled(),true);assert.equal(await page.locator('#story-title').textContent(),'');assert.equal(await page.locator('img[src^="blob:"]').count(),0);
+  await page.locator('#growth-login').click();await page.waitForFunction(()=>document.querySelector('#growth-login').textContent==='登入');assert.equal(await page.locator('#add-child').isDisabled(),true);assert.equal(await page.locator('#story-title').textContent(),'');assert.equal(await page.locator('img[src^="blob:"]').count(),0);
   // Import a complete portable backup as an independent album after reconnecting.
-  await page.locator('#growth-cloud-connect').click();await page.waitForFunction(()=>!document.querySelector('#growth-cloud-import').disabled);
+  await page.locator('#growth-login').click();await page.locator('#growth-cloud-connect').click();await page.waitForFunction(()=>!document.querySelector('#growth-cloud-import').disabled);
   await page.locator('#growth-cloud-import').setInputFiles({name:'restored.growth',mimeType:'application/octet-stream',buffer:Buffer.from(await blob.arrayBuffer())});
   await page.waitForFunction(()=>document.querySelector('#growth-cloud-message').textContent.includes('已匯入'));
   assert.equal(snapshots().length,2);assert.equal(backup.document.children[0].name,'小星');assert.equal(await page.locator('#growth-cloud-account').textContent(),'a@example.test');
   await page.locator('#growth-cloud-close').click();assert.match(await page.locator('#child-summary').textContent(),/小星/);assert.deepEqual(errors,[]);
-  await page.setViewportSize({width:390,height:844});await page.locator('#growth-login').click();assert.equal(await page.locator('#growth-drive-dialog').isVisible(),true);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await page.setViewportSize({width:390,height:844});await page.locator('#add-record').click();await page.locator('#record-dialog [data-growth-manage]').click();assert.equal(await page.locator('#growth-drive-dialog').isVisible(),true);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   console.log('Growth browser checks passed: login, monthly saves, photo bytes, full backup, reload, offline, failed draft retry, logout cleanup, separate import, mobile dialog.');
  }catch(error){if(page)console.error(await page.evaluate(()=>({child:document.querySelector('#child-error')?.textContent,record:document.querySelector('#record-error')?.textContent,cloud:document.querySelector('#growth-cloud-message')?.textContent})));throw error;}finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(error=>{console.error(error);process.exitCode=1;});

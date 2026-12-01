@@ -213,7 +213,7 @@
   }
   const choices=g=>g.heads.map(x=>({id:revisionKey(x),name:x.name,createdTime:x.createdTime}));
   const conflict=g=>new DriveError('conflict','雲端有不同版本；請選擇雲端內容或目前分頁的未同步草稿繼續使用。',{heads:choices(g),revision:g.revision});
-  async function read(datasetId){const g=await graph(datasetId);if(g.heads.length!==1)throw conflict(g);const {document}=await download(g.heads[0]);await organizePhotos(document);return {datasetId,document,revision:g.revision,heads:choices(g)};}
+  async function read(datasetId){const g=await graph(datasetId);if(g.heads.length!==1)throw conflict(g);const {document}=await download(g.heads[0]);return {datasetId,document,revision:g.revision,heads:choices(g)};}
   async function readHead(datasetId,id){const g=await graph(datasetId),meta=g.heads.find(x=>revisionKey(x)===id);if(!meta)throw conflict(g);return {datasetId,document:(await download(meta)).document,revision:g.revision,heads:choices(g)};}
   const privateProperties=props=>Object.entries(props).map(([key,value])=>({key,value,visibility:'PRIVATE'}));
   // 回傳的 meta 與 ETag 必須是同次讀取的一致快照，且條件式寫入要用同一 API 版本。
@@ -285,7 +285,7 @@
   }
   return {
    async account(){const user=(await(await call(API+'/about?fields=user(permissionId,emailAddress,displayName)')).json()).user;if(!user?.permissionId)throw invalid();return {id:user.permissionId,email:user.emailAddress||'',name:user.displayName||''};},
-   async listLibraries(){const all=await list();await organize(all);const groups=new Map();for(const meta of all){const id=meta.appProperties.dataset,group=groups.get(id)||{id,name:'我的相簿',createdTime:meta.createdTime};if(meta.createdTime<group.createdTime)group.createdTime=meta.createdTime;groups.set(id,group);}return [...groups.values()];},
+   async listLibraries(){const all=await list();const groups=new Map();for(const meta of all){const id=meta.appProperties.dataset,group=groups.get(id)||{id,name:'我的相簿',createdTime:meta.createdTime};if(meta.createdTime<group.createdTime)group.createdTime=meta.createdTime;groups.set(id,group);}return [...groups.values()];},
    async create(document){const id=pending?.datasetId||uuid();try{return await commit(id,document,[],true);}catch(error){error.datasetId=id;throw error;}},
    read,readHead,readPhoto,uploadPhoto,write:(id,document,revision)=>commit(id,document,revision),resolve:(id,document,revision)=>commit(id,document,revision),
    reset(){closed=true;epoch++;pending=null;folderId='';folderRequestId='';folderTask=null;photoPending.clear();}

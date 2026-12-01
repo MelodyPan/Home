@@ -66,13 +66,14 @@ class Flipbook {
  jump(key){if(!this.options.magazine||!this.list.some(e=>e.key===key))return;this.setRecords(this.records,0,this.child,key);this.notify();this.stage.focus?.();}
  notify(){const entry=this.list[this.model.index];if(this.options.magazine)this.options.onChange(entry.recordIndex??null,entry.key);else this.options.onChange(this.model.index);}
  node(tag,className,text){const el=document.createElement(tag);el.className=className;if(text!==undefined)el.textContent=text;return el;}
+ photoImage(img,id){if(this.options.photoImage)this.options.photoImage(img,id);else img.src=this.options.photoUrl(id);}
  page(index,side){
   if(this.options.magazine)return this.magazinePage(this.list[index],side);
   const record=this.list[index],page=this.node('article','flipbook-paper flipbook-'+side);
   const date=this.node('time','flipbook-date',record.date.replace(/-/g,' / '));date.dateTime=record.date;page.append(date);
   if(side==='photo'){
    const frame=this.node('div','flipbook-photo-frame'),id=record.coverPhoto||record.photos[0];
-   if(id){const img=this.node('img','flipbook-image');img.src=this.options.photoUrl(id);img.alt=record.title+'的封面照片';img.draggable=false;frame.append(img);}
+   if(id){const img=this.node('img','flipbook-image');this.photoImage(img,id);img.alt=record.title+'的封面照片';img.draggable=false;frame.append(img);}
    else frame.append(this.node('div','flipbook-no-photo','♡'),this.node('p','','把這一天，收藏在心裡。'));
    page.append(frame,this.node('p','flipbook-caption',this.child.name+'的小小時光'));
   }else{
@@ -89,7 +90,7 @@ class Flipbook {
    page.className+=' magazine-cover '+(side==='photo'?'magazine-cover-photo':'magazine-cover-letter');
    if(side==='photo'){
     const id=this.child.bookCover||this.child.avatar||this.records.find(r=>r.photos.length)?.coverPhoto||this.records.find(r=>r.photos.length)?.photos[0];
-    if(id){const img=this.node('img','magazine-cover-image');img.src=this.options.photoUrl(id);img.alt=this.child.name+'的專屬書封';img.draggable=false;page.append(img);}
+    if(id){const img=this.node('img','magazine-cover-image');this.photoImage(img,id);img.alt=this.child.name+'的專屬書封';img.draggable=false;page.append(img);}
     else page.append(this.node('span','magazine-cover-heart','♡'));
     page.append(this.node('span','magazine-cover-signature','THE LITTLE DAYS OF '+this.child.name));
    }else{
@@ -107,7 +108,7 @@ class Flipbook {
    const photos=side==='photo'?entry.leftPhotos:entry.rightPhotos;
    page.append(this.node('h3','magazine-photo-title',r.title));
    const gallery=this.node('div','magazine-gallery layout-'+entry.layout+' count-'+photos.length);
-   photos.forEach((id,i)=>{const figure=this.node('figure','magazine-figure'),img=this.node('img','magazine-image');img.src=this.options.photoUrl(id);img.alt=r.title+'，第 '+(entry.photoStart+(side==='story'?entry.leftPhotos.length:0)+i+1)+' 張照片';img.draggable=false;figure.append(img);gallery.append(figure);});
+   photos.forEach((id,i)=>{const figure=this.node('figure','magazine-figure'),img=this.node('img','magazine-image');this.photoImage(img,id);img.alt=r.title+'，第 '+(entry.photoStart+(side==='story'?entry.leftPhotos.length:0)+i+1)+' 張照片';img.draggable=false;figure.append(img);gallery.append(figure);});
    if(!photos.length)gallery.append(this.node('div','magazine-no-photo',r.photos.length?'下一頁，還有更多小時光。':'♡ 有些回憶，文字就能珍藏。'));
    page.append(gallery,this.node('p','flipbook-caption',entry.type==='gallery'?'照片續頁 · '+this.child.name+'的小小時光':this.child.name+'的小小時光'));
   }else{

@@ -134,11 +134,11 @@ test('new photos upload directly into separate coded private child folders',asyn
  const root=api.files.get(folder(one.fileId).parents[0]).meta;assert.equal(root.name,'成長相簿照片');assert.equal(root.shared,false);
 });
 
-test('loading legacy photos organizes them and record moves and child renames preserve file IDs and bytes',async()=>{
+test('reads leave legacy folders untouched; saves and record moves preserve file IDs and bytes',async()=>{
  const api=fakeDrive(),a=store(api),uploaded=await a.uploadPhoto(png(),photo),doc=album();doc.children.push({id:'other',name:'小月',birthday:''});
  doc.photoFiles={[photo]:uploaded.fileId};doc.records=[{id:'story',childId:'child',date:'2026-10-30',title:'回憶',story:'內容',milestone:'',photos:[photo]}];
  const first=await a.create(doc),image=api.files.get(uploaded.fileId),content=Buffer.from(image.content),root=snapshots(api)[0].meta.parents[0];image.meta.parents=[root];
- const loaded=await a.read(first.datasetId),folder=()=>api.files.get(image.meta.parents[0]).meta;assert.equal(folder().name,'03');
+ const loaded=await a.read(first.datasetId),folder=()=>api.files.get(image.meta.parents[0]).meta;assert.equal(image.meta.parents[0],root);
  loaded.document.records[0].childId='other';const moved=await a.write(first.datasetId,loaded.document,loaded.revision);assert.equal(folder().name,'04');
  moved.document.children[1].name='月月';await a.write(first.datasetId,moved.document,moved.revision);assert.equal(folder().name,'04');assert.deepEqual(image.content,content);assert.equal(image.meta.id,uploaded.fileId);
 });
@@ -186,4 +186,16 @@ test('existing named child folders are renamed in place to 01 and 02',async()=>{
  const first=await a.uploadPhoto(png(),photo,children[0]),baby=await a.uploadPhoto(png(),second,children[1]),folders=[first,baby].map(item=>api.files.get(api.files.get(item.fileId).meta.parents[0]).meta),ids=folders.map(meta=>meta.id);
  folders.forEach((meta,index)=>{meta.name=children[index].name;delete meta.appProperties.code;});
  await a.create({schemaVersion:1,children,records:[]});assert.deepEqual(folders.map(meta=>meta.name),['01','02']);assert.deepEqual(folders.map(meta=>meta.id),ids);
+});
+
+
+test('登入讀取只查相簿紀錄，不查照片清單、不整理資料夾，也不下載照片',async()=>{
+ const api=fakeDrive(),writer=store(api),uploaded=await writer.uploadPhoto(png(),photo),doc=album();doc.children[0].avatar=photo;doc.photoFiles={[photo]:uploaded.fileId};const first=await writer.create(doc),calls=[];
+ const reader=createDriveStore({token:()=> 'test-token',request:(url,options={})=>{calls.push({url:new URL(url),method:options.method||'GET'});return api.request(url,options);}});
+ const libraries=await reader.listLibraries(),loaded=await reader.read(first.datasetId);
+ assert.equal(libraries.length,1);assert.equal(loaded.document.children[0].avatar,photo);
+ assert(calls.every(call=>call.method==='GET'),'登入不應修改 Drive');
+ const queries=calls.filter(call=>call.url.searchParams.has('q')).map(call=>call.url.searchParams.get('q'));
+ assert(queries.every(query=>!query.includes('-photo')&&!query.includes('mimeType')&&!query.includes('MelodyHome')),'登入不應查詢照片或資料夾');
+ assert.equal(calls.filter(call=>call.url.pathname.endsWith('/'+uploaded.fileId)).length,0);
 });

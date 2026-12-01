@@ -3,12 +3,12 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 // 提供時間軸所需的最小 DOM 替身，讓測試執行真正的前端函式，檢查建立的節點與點擊結果。
-class Element{constructor(tag){this.tag=tag;this.children=[];this.attributes={};this.textContent='';}replaceChildren(...v){this.children=v;}append(...v){this.children.push(...v);}setAttribute(k,v){this.attributes[k]=String(v);}}
+class Element{constructor(tag){this.tag=tag;this.children=[];this.attributes={};this.textContent='';}replaceChildren(...v){this.children=v;}append(...v){this.children.push(...v);}setAttribute(k,v){this.attributes[k]=String(v);}removeAttribute(k){delete this[k];}}
 // 隔離每項測試的畫面與狀態；日期格式、照片網址等外部依賴使用固定值，聚焦時間軸行為。
 function timeline(){
  const source=fs.readFileSync('Javascript/growth.js','utf8'),elements=new Map();const get=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id);};
  const state={page:0,photo:1,mode:'timeline'},context={state,$:get,document:{createElement:tag=>new Element(tag)},photoUrl:id=>'/photos/'+id,child:()=>({name:'小星',birthday:'2022-01-01'}),ageAt:()=> '2 歲',dateLabel:d=>d.replaceAll('-',' / '),setMode:mode=>state.mode=mode};
- vm.createContext(context);const code=source.match(/function renderTimeline\([\s\S]*?^}/m);assert.ok(code,'必須提供時間軸呈現函式');vm.runInContext(code[0],context);return {get,state,render:context.renderTimeline};
+ vm.createContext(context);vm.runInContext(fs.readFileSync('Javascript/growth-cloud-ui.js','utf8'),context);context.showPhoto=context.GrowthCloudUI.createPhotoView({photoUrl:context.photoUrl}).bind;const code=source.match(/function renderTimeline\([\s\S]*?^}/m);assert.ok(code,'必須提供時間軸呈現函式');vm.runInContext(code[0],context);return {get,state,render:context.renderTimeline};
 }
 const record={id:'r1',date:'2024-06-15',title:'一起過生日',photos:['first.jpg','cover.jpg'],coverPhoto:'cover.jpg'};
 // 驗證日期、標題與指定封面皆正確，點選時間點後能定位同一份清單中的故事。

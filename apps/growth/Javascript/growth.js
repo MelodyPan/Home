@@ -10,9 +10,11 @@ const state={data:null,revision:null,childId:'',page:0,photo:null,bookPosition:'
 const maternalInputs={maternalWeightKg:'record-maternal-weight',maternalSystolic:'record-maternal-systolic',maternalDiastolic:'record-maternal-diastolic'};
 // JSON 只保存服務產生的照片 ID；顯示時才組合本機網址，不把圖片內容塞入資料快照。
 const photoUrl=id=>cloud?.photoUrl(id)||'';
+const photoView=GrowthCloudUI.createPhotoView({photoUrl});
+const showPhoto=(image,id)=>photoView.bind(image,id);
 // 電子書翻完才同步頁碼；切回手帳時，仍會停在同一段故事並顯示指定封面。
 // 電子書的跨頁含書封、目錄及照片續頁，不能直接當作原故事索引。
-const ebook=new GrowthFlipbook.Flipbook($('ebook-view'),{magazine:true,photoUrl,ageAt,metricsLabel:GrowthMetrics.label,onChange:(index,key)=>{if(index!==null)state.page=index;state.bookPosition=key;state.photo=null;}});
+const ebook=new GrowthFlipbook.Flipbook($('ebook-view'),{magazine:true,photoUrl,photoImage:showPhoto,ageAt,metricsLabel:GrowthMetrics.label,onChange:(index,key)=>{if(index!==null)state.page=index;state.bookPosition=key;state.photo=null;}});
 // 用本地年月日填入表單，避免 UTC 日期轉換讓台灣使用者的日期少一天。
 const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
 const dateLabel=value=>value.replace(/-/g,' / ');
@@ -84,8 +86,8 @@ function render(){
  $('ebook-title').textContent=currentChild?currentChild.name+'的成長電子書':'成長電子書';
  // 身高與體重分開繪圖；年份和搜尋會同步套用，沒有量測的故事不會被當作零值。
  GrowthMetrics.render($('metrics-view'),{records:state.mode==='metrics'?list:[],child:state.mode==='metrics'?currentChild:null,onEdit:r=>openRecord(r),onEditChild:()=>openChild(true)});
- if(list.length){renderBook(list);if(state.mode==='manage')renderList(list);if(state.mode==='timeline')renderTimeline(list);}
- controls();
+ if(list.length){if(state.mode==='album')renderBook(list);if(state.mode==='manage')renderList(list);if(state.mode==='timeline')renderTimeline(list);}
+ photoView.refresh();controls();
 }
 // 每頁對應一筆紀錄；左頁切換該筆照片，右頁顯示故事與當時年齡。
 // 單筆故事可有多張照片；重繪前限制頁碼與照片索引，避免刪除或篩選後越界。
@@ -95,9 +97,9 @@ function renderBook(list=records()){
  state.photo=state.photo===null?Math.max(0,r.photos.indexOf(r.coverPhoto)):Math.max(0,Math.min(state.photo,r.photos.length-1));
  $('photo-date').textContent=r.date.slice(0,4)+' · OUR LITTLE STORY';$('photo-number').textContent=r.photos.length?(state.photo+1)+' / '+r.photos.length+' 張照片':'文字紀錄';
  $('album-photo').hidden=!r.photos.length;$('photo-placeholder').hidden=!!r.photos.length;
- if(r.photos.length){$('album-photo').src=photoUrl(r.photos[state.photo]);$('album-photo').alt=r.title+'，第 '+(state.photo+1)+' 張照片';}else $('album-photo').removeAttribute('src');
+ if(r.photos.length){showPhoto($('album-photo'),r.photos[state.photo]);$('album-photo').alt=r.title+'，第 '+(state.photo+1)+' 張照片';}else $('album-photo').removeAttribute('src');
  $('photo-thumbs').replaceChildren();
- r.photos.forEach((id,index)=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-label','查看第 '+(index+1)+' 張照片');b.setAttribute('aria-pressed',index===state.photo);const img=document.createElement('img');img.src=photoUrl(id);img.alt='';img.loading='lazy';b.append(img);b.onclick=()=>{state.photo=index;renderBook();};$('photo-thumbs').append(b);});
+ r.photos.forEach((id,index)=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-label','查看第 '+(index+1)+' 張照片');b.setAttribute('aria-pressed',index===state.photo);const img=document.createElement('img');showPhoto(img,id);img.alt='';img.loading='lazy';b.append(img);b.onclick=()=>{state.photo=index;renderBook();};$('photo-thumbs').append(b);});
  $('photo-caption').textContent=child().name+'的第 '+(state.page+1)+' 段小時光';$('story-age').textContent=ageAt(child().birthday,r.date,child().dueDate)+' 的你';
  // 使用 textContent 顯示使用者輸入，讓故事保持純文字，不被當作 HTML 執行。
  $('story-title').textContent=r.title;$('story-milestone').textContent=r.milestone;$('story-milestone').hidden=!r.milestone;
@@ -120,7 +122,7 @@ function renderTimeline(list){
   const card=document.createElement('button');card.type='button';card.className='timeline-card';card.setAttribute('aria-label','翻閱'+r.title+'，'+dateLabel(r.date));
   // 優先使用指定封面，再回退到第一張照片；沒有任何照片的文字紀錄仍保留在時間軸上。
   let cover;const photo=r.coverPhoto||r.photos[0];
-  if(photo){cover=document.createElement('img');cover.src=photoUrl(photo);cover.alt=r.title+'的封面照片';cover.loading='lazy';}else{cover=document.createElement('span');cover.textContent='尚未加入照片';}cover.className='timeline-cover';
+  if(photo){cover=document.createElement('img');showPhoto(cover,photo);cover.alt=r.title+'的封面照片';cover.loading='lazy';}else{cover=document.createElement('span');cover.textContent='尚未加入照片';}cover.className='timeline-cover';
   // 標題以 textContent 插入，確保輸入內容只作文字顯示；封面以 lazy loading 降低長時間軸的初始負擔。
   const body=document.createElement('span');body.className='timeline-card-body';const title=document.createElement('span');title.className='timeline-card-title';title.textContent=r.title;const more=document.createElement('span');more.className='timeline-more';more.textContent='翻閱故事 →';body.append(title,more);card.append(cover,body);
   // 頁碼對應同一份篩選結果，切回相簿後由封面照片開始顯示。
@@ -132,7 +134,7 @@ function renderList(list){
  $('record-list').replaceChildren();
  list.forEach((r,index)=>{
   const card=document.createElement('article');card.className='record-card';
-  let cover;if(r.photos.length){cover=document.createElement('img');cover.src=photoUrl(r.coverPhoto||r.photos[0]);cover.alt=r.title;cover.loading='lazy';}else{cover=document.createElement('div');cover.textContent='♡';cover.setAttribute('aria-hidden','true');}cover.className='record-cover';
+  let cover;if(r.photos.length){cover=document.createElement('img');showPhoto(cover,r.coverPhoto||r.photos[0]);cover.alt=r.title;cover.loading='lazy';}else{cover=document.createElement('div');cover.textContent='♡';cover.setAttribute('aria-hidden','true');}cover.className='record-cover';
   const info=document.createElement('div');info.className='record-info';const date=document.createElement('small');date.textContent=dateLabel(r.date)+' · '+ageAt(child().birthday,r.date,child().dueDate);const title=document.createElement('h3');title.textContent=r.title;const story=document.createElement('p');story.textContent=r.story||'文字紀錄';const meta=document.createElement('small');meta.textContent=[r.milestone,GrowthMetrics.label(r),r.photos.length+' 張照片'].filter(Boolean).join(' · ');info.append(date,title,story,meta);
   const actions=document.createElement('div');actions.className='record-actions';actions.append(actionButton('翻到這一頁',()=>{state.page=index;state.photo=null;setMode('album');}),actionButton('編輯',()=>openRecord(r),'outline-button'));
   card.append(cover,info,actions);$('record-list').append(card);
@@ -165,7 +167,7 @@ function fillAvatar(container,c){
  container.replaceChildren();if(!c)return;
  const initial=()=>{container.textContent=Array.from(c.name)[0]||'♡';};
  if(!c.avatar){initial();return;}
- const img=document.createElement('img');img.src=photoUrl(c.avatar);img.alt='';img.onerror=initial;container.append(img);
+ const img=document.createElement('img');showPhoto(img,c.avatar);img.alt='';img.onerror=initial;container.append(img);
 }
 // 更換或關閉草稿時釋放暫存網址，不刪除本機已保存的大頭貼照片。
 function setChildAvatar(draft){
@@ -362,7 +364,7 @@ document.querySelectorAll('#child-dialog,#record-dialog').forEach(dialog=>{dialo
 // 儲存中或表單尚未儲存時提示離開；這是防誤關閉提醒，並非自動保存草稿。
 window.addEventListener('beforeunload',event=>{if(state.busy||state.dirty||cloud?.hasUnsaved){event.preventDefault();event.returnValue='';}});
 function clearPrivateView(){
- clearDraft();setChildAvatar(null);setBookCover(null);state.dirty=false;state.childId='';state.page=0;state.photo=null;state.bookPosition='cover';
+ photoView.clear(); clearDraft();setChildAvatar(null);setBookCover(null);state.dirty=false;state.childId='';state.page=0;state.photo=null;state.bookPosition='cover';
  for(const id of ['child-dialog','record-dialog']){$(id).close();$(id).querySelector('form').reset();}
  for(const id of ['record-list','timeline-list','story-content','story-title','photo-thumbs','story-age','story-date','story-milestone','story-measurements','photo-date','photo-caption','photo-number','timeline-title','timeline-count','record-child-select'])$(id).replaceChildren();
  document.querySelectorAll('img').forEach(img=>{if(img.getAttribute('src')?.startsWith('blob:'))img.removeAttribute('src');});
@@ -389,7 +391,7 @@ function refreshPhotoPreviews(){
  if(state.avatarDraft?.id&&!state.avatarDraft.localPreview){state.avatarDraft.preview=photoUrl(state.avatarDraft.id);renderChildAvatar();}
  if(state.bookCoverDraft?.id&&!state.bookCoverDraft.localPreview){state.bookCoverDraft.preview=photoUrl(state.bookCoverDraft.id);setBookCover(state.bookCoverDraft);}
  for(const draft of state.draft)if(draft.id&&!draft.localPreview)draft.preview=photoUrl(draft.id);
- if($('record-dialog').open)renderDraft();render();
+ if($('record-dialog').open)renderDraft();photoView.refresh();
 }
 cloud=GrowthCloudUI.mount({onDocument:document=>{state.data=document;render();},onState:current=>{cloudReady=current.editable;controls();if(current.error){status(current.error.message,true);if(current.error.code==='auth')for(const name of ['child','record'])if($(name+'-dialog').open)$(name+'-error').textContent=current.error.message;}else status('');},onClear:clearPrivateView,onPhotos:refreshPhotoPreviews,hasEdits:()=>state.dirty||state.busy||$('child-dialog').open||$('record-dialog').open,getDraft:backupDraft});
 })();

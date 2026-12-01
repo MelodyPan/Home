@@ -32,6 +32,7 @@ class Element {
  replaceChildren(...items){this.children=items;}
  replaceChild(next,old){this.children[this.children.indexOf(old)]=next;}
  setAttribute(key,value){this.attributes[key]=value;}
+ removeAttribute(key){delete this[key];}
  addEventListener(name,handler){this.events[name]=handler;}
  showModal(){this.open=true;}
  close(){this.open=false;}
@@ -95,6 +96,7 @@ test('完整前端載入後，可從時間軸切換電子書，再回到同一�
   matchMedia:()=>({matches:true,addEventListener(){}}),window:{addEventListener(){}},location:{protocol:'http:'},
   fetch:async()=>({ok:true,json:async()=>data,headers:{get:()=> 'revision'}})};
  vm.createContext(context);
+ const mountCloud=context.GrowthCloudUI.mount;vm.runInContext(fs.readFileSync('Javascript/growth-cloud-ui.js','utf8'),context);context.GrowthCloudUI.mount=mountCloud;
  vm.runInContext(fs.readFileSync('Javascript/growth-flipbook.js','utf8'),context);
  vm.runInContext(fs.readFileSync('Javascript/growth-metrics.js','utf8'),context);
  vm.runInContext(fs.readFileSync('Javascript/growth-reference.js','utf8'),context);
@@ -109,7 +111,7 @@ test('完整前端載入後，可從時間軸切換電子書，再回到同一�
  get('record-height').value='53.2';get('record-weight').value='';
  get('record-photo-layout').value='grid';
  get('record-form').events.submit({preventDefault(){}});await new Promise(resolve=>setImmediate(resolve));
- assert.equal(get('record-error').textContent,'');assert.equal(get('story-measurements').textContent,'身高 53.2 cm');
+ assert.equal(get('record-error').textContent,'');get('album-tab').onclick();assert.equal(get('story-measurements').textContent,'身高 53.2 cm');get('metrics-tab').onclick();
  assert.equal(get('metrics-view').children.some(el=>el.className.startsWith('metric-charts')),false);
  assert.equal(get('metrics-view').children.find(el=>el.className==='metric-table-wrap').children[0].children[2].children[0].children[2].textContent,53.2);
  get('year').value='2025';get('year').onchange();assert.match(get('metrics-view').children.find(el=>el.className==='metric-empty').textContent,/新增或編輯/);

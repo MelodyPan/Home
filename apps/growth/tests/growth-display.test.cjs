@@ -5,7 +5,7 @@ const vm=require('node:vm');
 const source=fs.readFileSync('Javascript/growth.js','utf8');
 class Element{constructor(){this.children=[];this.attributes={};this._text='';}set textContent(v){this._text=v;this.children=[];}get textContent(){return this._text;}replaceChildren(...v){this.children=v;}append(...v){this.children.push(...v);}setAttribute(k,v){this.attributes[k]=String(v);}removeAttribute(k){delete this[k];}}
 // 各測試建立獨立的 DOM 與狀態容器，避免上一項測試的圖片或事件影響下一項。
-function context(extra={}){const elements=new Map();const get=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id);};const c={GrowthMetrics:require('../Javascript/growth-metrics.js'),$:get,document:{createElement:()=>new Element()},...extra};vm.createContext(c);return {c,get};}
+function context(extra={}){const elements=new Map();const get=id=>{if(!elements.has(id))elements.set(id,new Element());return elements.get(id);};const c={GrowthMetrics:require('../Javascript/growth-metrics.js'),$:get,document:{createElement:()=>new Element()},...extra};vm.createContext(c);vm.runInContext(fs.readFileSync('Javascript/growth-cloud-ui.js','utf8'),c);c.showPhoto=c.GrowthCloudUI.createPhotoView({photoUrl:id=>c.photoUrl(id)}).bind;return {c,get};}
 // 擷取並執行專案內實際函式，不在測試中重寫功能，讓正式程式的回歸能被偵測。
 function load(c,name){const code=source.match(new RegExp('function '+name+'\\([^]*?^}', 'm'))[0];vm.runInContext(code,c);}
 // 確認相簿初次進入優先顯示封面，但手動選其他照片後不會被強制切回封面。

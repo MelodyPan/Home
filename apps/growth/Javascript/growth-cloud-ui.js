@@ -39,8 +39,8 @@
     photoFiles={...photoFiles,...state.document.photoFiles};lastDocument=state.document;onDocument(state.document);
    }
    const occupied=working||activeTransfers>0||['connecting','loading','saving'].includes(state.phase)||state.pending>0;
-   // 入口只開啟狀態視窗；同步時仍可查看進度，真正的雲端操作繼續由 occupied 鎖定。
-   $('growth-login').textContent='登入';$('growth-login').disabled=false;
+   // 閒置時依授權登入或登出；同步中仍可開啟狀態視窗查看進度。
+   $('growth-login').textContent=connected()?'登出':'登入';$('growth-login').setAttribute('aria-haspopup',connected()&&!occupied?'false':'dialog');$('growth-login').disabled=false;
    $('growth-login').setAttribute('aria-busy',String(occupied));
    $('growth-cloud-account').textContent=state.error?.code==='account'?'請重新連接原帳號':state.account?.email||'尚未連接';
    $('growth-cloud-connect').disabled=occupied;$('growth-cloud-connect').textContent=connected()?'重新連接 Google Drive':'連接 Google Drive';
@@ -133,14 +133,15 @@
     if(confirm('已讀取 '+loaded.document.children.length+' 位孩子、'+loaded.document.records.length+' 筆故事及 '+loaded.photos.size+' 張照片。要匯入成新的私人雲端相簿嗎？'))await importAlbum(loaded);
    });
   }
-  $('growth-login').addEventListener('click',()=>{update(session.state);openManager();});
+  $('growth-login').addEventListener('click',()=>{checkIdle();update(session.state);if(connected()&&!working&&!activeTransfers&&!session.state.pending&&!['connecting','loading','saving'].includes(session.state.phase)){action(disconnect);return;}openManager();});
   document.querySelectorAll('[data-growth-manage]').forEach(button=>button.addEventListener('click',()=>{update(session.state);openManager();}));
   $('growth-cloud-close').addEventListener('click',()=>$('growth-drive-dialog').close());
   $('growth-cloud-connect').addEventListener('click',()=>{if(hasEdits()&&!session.hasUnsaved&&connected()){message('請先儲存或取消目前表單，再重新連接。');return;}action(reconnect);});
-  $('growth-cloud-disconnect').addEventListener('click',()=>action(async()=>{
+  async function disconnect(){
    if((hasEdits()||session.hasUnsaved||pendingImport)&&!confirm('尚有未同步內容，請先下載備份。確定放棄並登出嗎？'))return;
    await session.disconnect({discard:true});pendingImport=null;clearPhotos();lastAccount=null;message('已登出，私人相簿已從畫面清除。');
-  }));
+  }
+  $('growth-cloud-disconnect').addEventListener('click',()=>action(disconnect));
   $('growth-cloud-new').addEventListener('click',()=>action(async()=>{if(confirm('要在私人 Google Drive 建立空白相簿嗎？'))await session.create(GrowthData.empty());}));
   $('growth-cloud-refresh').addEventListener('click',()=>action(async()=>{if(hasEdits())throw new Error('請先儲存或取消目前表單。');photoErrors.clear();await session.refresh();onPhotos();}));
   $('growth-cloud-open').addEventListener('click',()=>action(()=>session.open($('growth-cloud-library').value)));
@@ -171,5 +172,18 @@
   session.setOnline(navigator.onLine);update(session.state);if(login.read())session.connect({resume:true});
   return {save,uploadPhoto,photoUrl,get editable(){return editable();},get hasUnsaved(){return session.hasUnsaved||working||!!pendingImport;}};
  }
- globalThis.GrowthCloudUI={mount};
+ // Drive 下載由可見圖片觸發；圖片完成時直接更新，不重建整個故事畫面。
+ function createPhotoView({photoUrl}){
+  const images=new Map();
+  const load=image=>{const item=images.get(image);if(!item)return;item.requested=true;const url=photoUrl(item.id);if(url)image.src=url;};
+  const observer=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+   for(const entry of entries){if(!entry.target.isConnected){observer.unobserve(entry.target);images.delete(entry.target);continue;}if(entry.isIntersecting){observer.unobserve(entry.target);load(entry.target);}}
+  },{rootMargin:'120px'}):null;
+  return {
+   bind(image,id){observer?.unobserve(image);image.removeAttribute('src');images.set(image,{id,requested:false});if(observer)observer.observe(image);else load(image);},
+   refresh(){for(const [image,item] of images){if(!image.isConnected){observer?.unobserve(image);images.delete(image);}else if(item.requested)load(image);}},
+   clear(){observer?.disconnect();for(const image of images.keys())image.removeAttribute('src');images.clear();}
+  };
+ }
+ globalThis.GrowthCloudUI={mount,createPhotoView};
 })();
