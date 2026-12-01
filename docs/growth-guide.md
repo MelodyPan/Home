@@ -6,6 +6,8 @@
 
 ## 1. 登入與基本操作
 
+加入手機主畫面時使用專屬「成長」圖示，沿用划船人物與白底風格；捷徑名稱為「成長相簿」。已建立的 iPhone 捷徑可能保留舊圖示，網站發布後可移除該捷徑，再從瀏覽器重新加入主畫面；移除捷徑不會刪除 Drive 相簿資料。
+
 首次設定請先閱讀 [Google Drive 設定](../apps/bookmarks/docs/google-drive-setup.md)。成長相簿沿用 bookmarks 的 Google OAuth 設定，以私人 Google Drive 保存資料。
 
 1. 點右上角「登入」，開啟「相簿與 Google Drive」視窗。

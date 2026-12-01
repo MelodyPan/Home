@@ -30,8 +30,8 @@ function createGrowthHandler(root=path.resolve(__dirname,'..'),options={}){
   try{
    if(req.method==='GET'&&['/','/index.html'].includes(req.url)){send(302,'','text/html',{Location:basePath+'/growth.html'});return true;}
    if(req.method==='GET'&&req.url==='/Javascript/site-config.js'){const config=options.runtimeConfig||{...await loadDriveConfig(options.homeRoot||path.resolve(__dirname,'../../..')),homeUrl:'../index.html'};send(200,'window.BookmarksConfig='+JSON.stringify(config)+';','application/javascript');return true;}
-   // Home 掛載時由外層供應圖片；單站除錯也只開放這張共用 Logo。
-   if(!basePath&&req.method==='GET'&&req.url==='/images/logo.png'){send(200,await fs.readFile(path.resolve(__dirname,'../../../images/logo.png')),'image/png');return true;}
+   // Home 掛載時由外層供應圖片；單站除錯只開放共用 Logo 與相簿圖示。
+   if(!basePath&&req.method==='GET'&&['/images/logo.png','/images/apple-touch-icon-growth.png','/images/icon-growth.png'].includes(req.url)){send(200,await fs.readFile(path.resolve(__dirname,'../../..'+req.url)),'image/png');return true;}
    const shared={'/Javascript/app-runtime.js':['Javascript/app-runtime.js','application/javascript'],'/src/cozy-theme.css':['src/cozy-theme.css','text/css']};
    const resource=STATIC[req.url]||shared[req.url]||reused[req.url];
    if(req.method==='GET'&&resource){send(200,await fs.readFile(path.join(shared[req.url]?sharedRoot:reused[req.url]?bookmarkRoot:root,resource[0])),resource[1]);return true;}
