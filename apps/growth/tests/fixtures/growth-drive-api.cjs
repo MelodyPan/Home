@@ -1,9 +1,9 @@
 const assert=require('node:assert/strict');
-function fakeDrive({browserMetadata=false}={}){
+function fakeDrive({browserMetadata=false,token='test-token'}={}){
  const files=new Map(),sessions=new Map();let counter=0,fail=false,barrier=null,resumableUploads=0;
  const reply=(body,status=200,headers={})=>new Response(JSON.stringify(body),{status,headers});
  async function request(address,options={}){
-  assert.equal(options.headers.Authorization,'Bearer test-token');const url=new URL(address);
+  assert.equal(options.headers.Authorization,'Bearer '+token);const url=new URL(address);
   if(url.pathname.startsWith('/drive/v2/files/')||url.pathname.startsWith('/upload/drive/v2/files/')){
    const forwarded=new URL(url);forwarded.pathname=forwarded.pathname.replace('/v2/','/v3/');let body=options.body;
    const convert=meta=>{assert(!meta.appProperties,'v2 writes must use private properties');assert((meta.properties||[]).every(p=>p.visibility==='PRIVATE'));const {title,properties,...rest}=meta;return {...rest,...(title?{name:title}:{}),appProperties:Object.fromEntries((properties||[]).map(p=>[p.key,p.value]))};};

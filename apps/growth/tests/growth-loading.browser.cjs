@@ -4,8 +4,9 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const {createGrowthServer}=require('../scripts/server.cjs');
 const {createDriveStore}=require('../Javascript/growth-drive.js');
 const {fakeDrive}=require('./fixtures/growth-drive-api.cjs');
+const generatedToken=require('node:crypto').randomUUID();
 (async()=>{
- const api=fakeDrive({browserMetadata:true}),writer=createDriveStore({request:api.request,token:()=> 'test-token'});
+ const api=fakeDrive({browserMetadata:true,token:generatedToken}),writer=createDriveStore({request:api.request,token:()=> generatedToken});
  const photo=new Blob([await fs.readFile(path.resolve(__dirname,'../../../images/logo.png'))],{type:'image/png'});
  const child={id:'child',name:'測試孩子',birthday:'2020-01-01'},document={schemaVersion:1,children:[child],records:[],photoFiles:{}};
  for(let i=0;i<40;i++){
@@ -20,7 +21,7 @@ const {fakeDrive}=require('./fixtures/growth-drive-api.cjs');
   browser=await chromium.launch({headless:true,...(process.env.BROWSER_CHANNEL?{channel:process.env.BROWSER_CHANNEL}:{})});
   const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true}),page=await context.newPage();
   page.on('pageerror',error=>errors.push(error.message));
-  await context.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'application/javascript',body:`window.google={accounts:{oauth2:{initTokenClient(options){return {requestAccessToken(){options.callback({access_token:'test-token',expires_in:3600});}}},hasGrantedAllScopes(){return true;}}}};`}));
+  await context.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'application/javascript',body:`window.google={accounts:{oauth2:{initTokenClient(options){return {requestAccessToken(){options.callback({access_token:${JSON.stringify(generatedToken)},expires_in:3600});}}},hasGrantedAllScopes(){return true;}}}};`}));
   await context.route('**/Javascript/site-config.js',route=>route.fulfill({contentType:'application/javascript',body:'window.BookmarksConfig={mode:"drive",googleClientId:"test"};'}));
   await context.route('https://www.googleapis.com/**',async route=>{
    const request=route.request(),url=new URL(request.url()),id=url.pathname.split('/').at(-1);calls.push({url,method:request.method()});

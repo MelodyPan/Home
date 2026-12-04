@@ -3,6 +3,7 @@ const assert=require('node:assert/strict'),path=require('node:path'),fs=require(
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const {createGrowthServer}=require('../scripts/server.cjs');
 const {fakeDrive}=require('./fixtures/growth-drive-api.cjs');
+const generatedToken=require('node:crypto').randomUUID();
 const {decode}=require('../Javascript/growth-backup.js');
 const {createDriveStore}=require('../Javascript/growth-drive.js');
 process.chdir(path.resolve(__dirname,'../../..'));
@@ -10,10 +11,10 @@ process.chdir(path.resolve(__dirname,'../../..'));
  const server=createGrowthServer(path.resolve('apps/growth'));await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  let browser,page;try{
   browser=await chromium.launch({headless:true,...(process.env.BROWSER_CHANNEL?{channel:process.env.BROWSER_CHANNEL}:{})});
-  const context=await browser.newContext({acceptDownloads:true,hasTouch:true,isMobile:true}),api=fakeDrive({browserMetadata:true}),errors=[];page=await context.newPage();let failSaves=false,holdPhoto=null,holdSnapshot=null,holdRead=null,wrongAccount=false;
+  const context=await browser.newContext({acceptDownloads:true,hasTouch:true,isMobile:true}),api=fakeDrive({browserMetadata:true,token:generatedToken}),errors=[];page=await context.newPage();let failSaves=false,holdPhoto=null,holdSnapshot=null,holdRead=null,wrongAccount=false;
   await page.addInitScript(()=>{const current=new Date(),base=Date.UTC(current.getFullYear(),current.getMonth(),15,4);window.growthTestOffset=0;Date.now=()=>base+window.growthTestOffset;});
   page.on('pageerror',error=>errors.push(error.message));page.on('dialog',dialog=>dialog.accept());
-  await context.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'application/javascript',body:`window.google={accounts:{oauth2:{initTokenClient(options){return {requestAccessToken(){options.callback({access_token:'test-token',expires_in:3600});}}},hasGrantedAllScopes(){return true;}}}};`}));
+  await context.route('https://accounts.google.com/gsi/client',route=>route.fulfill({contentType:'application/javascript',body:`window.google={accounts:{oauth2:{initTokenClient(options){return {requestAccessToken(){options.callback({access_token:${JSON.stringify(generatedToken)},expires_in:3600});}}},hasGrantedAllScopes(){return true;}}}};`}));
   await context.route('**/Javascript/site-config.js',route=>route.fulfill({contentType:'application/javascript',body:'window.BookmarksConfig={mode:"drive",googleClientId:"123-browser.apps.googleusercontent.com"};'}));
   await context.route('https://www.googleapis.com/**',async route=>{
    const req=route.request(),headers=req.headers(),options={method:req.method(),headers:{Authorization:headers.authorization,...(headers['content-type']?{'Content-Type':headers['content-type']}:{ }),...(headers['if-match']?{'If-Match':headers['if-match']}:{})}};
@@ -120,7 +121,7 @@ process.chdir(path.resolve(__dirname,'../../..'));
   releaseRead();holdRead=null;await page.waitForFunction(()=>document.querySelector('#growth-login').getAttribute('aria-busy')==='false');
   await page.locator('#growth-cloud-close').tap();
   // A remote change while an untouched edit dialog is open must produce conflict, not silently rebase old fields.
-  await page.locator('#edit-current').click();const other=createDriveStore({request:api.request,token:()=> 'test-token'}),dataset=snapshots()[0].meta.appProperties.dataset,remote=await other.read(dataset);
+  await page.locator('#edit-current').click();const other=createDriveStore({request:api.request,token:()=> generatedToken}),dataset=snapshots()[0].meta.appProperties.dataset,remote=await other.read(dataset);
   remote.document.records[0].story='另一台裝置故事';await other.write(dataset,remote.document,remote.revision);
   await page.locator('#record-milestone').fill('想保留的里程碑');
   await page.evaluate(()=>{window.growthTestOffset=3600001;window.dispatchEvent(new Event('focus'));});
