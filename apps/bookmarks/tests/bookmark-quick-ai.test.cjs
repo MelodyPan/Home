@@ -10,7 +10,9 @@ test('AI 常用收藏依 AI 工具分類篩選，保留工作及生活用途', (
  assert.ok(match);
  const matches = vm.runInNewContext('(' + match[0] + ')', {getBookmarkPurpose:e=>e.purpose});
  assert.equal(matches({category:'ai',purpose:'work'},'ai'),true);
- assert.equal(matches({category:'ai',purpose:'work'},'work'),true);
+ assert.equal(matches({category:'ai',purpose:'work'},'work'),false);
+ assert.equal(matches({category:'ai',purpose:'work',purposeOverride:'work'},'ai'),true);
+ assert.equal(matches({category:'ai',purpose:'work',purposeOverride:'work'},'work'),false);
  assert.equal(matches({category:'work',purpose:'work'},'ai'),false);
  assert.equal(matches({category:'life',purpose:'personal'},'personal'),true);
  for (const name of ['src/home.html','bookmarks.html']) assert.match(fs.readFileSync(path.join(root,name),'utf8'),/data-quick-purpose="ai"/);

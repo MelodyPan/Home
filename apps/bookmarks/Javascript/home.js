@@ -206,7 +206,7 @@
  // 簡易入口只顯示圖示與完整名稱；同樣驗證協定，避免不安全網址成為可點連結。
  function simpleLink(entry){const category=categoryMap.get(entry.category),link=el(safeWebUrl(entry.url)?'a':'span','quick-link simple-bookmark-link');link.dataset.bookmark=entry.id;link.dataset.purpose=getBookmarkPurpose(entry);if(safeWebUrl(entry.url))attachLink(link,entry);else{link.setAttribute('aria-disabled','true');link.title='此網址使用特殊協定，請從原始書籤開啟。';}const symbols=el('span','simple-link-icons'),categorySymbol=el('span','quick-symbol site-category-icon '+category.color);categorySymbol.append(icon(category.icon));const websiteSymbol=siteSymbol(entry,category.color,false);websiteSymbol.classList.add('simple-website-icon');symbols.append(categorySymbol,websiteSymbol);link.append(symbols,el('span','quick-label',entry.title||entry.domain));return link;}
  // 首頁用途切換只影響收藏區，不改動全站篩選或雲端排序。
- function matchesQuickPurpose(entry,purpose){return purpose==='ai'?(getBookmarkPurpose(entry)==='ai'||(!entry.purposeOverride&&entry.category==='ai')):getBookmarkPurpose(entry)===purpose;}
+ function matchesQuickPurpose(entry,purpose){return purpose==='ai'?(getBookmarkPurpose(entry)==='ai'||entry.category==='ai'):purpose==='work'&&entry.category==='ai'?false:getBookmarkPurpose(entry)===purpose;}
  let quickPurpose='work';
  try{const savedPurpose=storage.getItem('bookmarks.quickPurpose');if(savedPurpose==='work'||savedPurpose==='personal'||savedPurpose==='ai')quickPurpose=savedPurpose;}catch{}
  $('toggle-quick').addEventListener('click',()=>{const content=$('quick-content');content.hidden=!content.hidden;$('toggle-quick').setAttribute('aria-expanded',String(!content.hidden));});
