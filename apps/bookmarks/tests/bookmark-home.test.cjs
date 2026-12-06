@@ -62,7 +62,7 @@ test('purpose filters compose with folders, status, search and favorites',()=>{
  assert.deepEqual(selectBookmarks(rows,{purpose:'personal'}).map(e=>e.id),['b']);
  const state={purpose:'work',originalFolder:'書籤列',status:'reachable',query:'筆記',favoriteOnly:true,favorites:['a','b']};
  assert.deepEqual(selectBookmarks(rows,state).map(e=>e.id),['a']);
- assert.deepEqual(countPurposes(rows,state),{all:2,work:1,personal:1});
+ assert.deepEqual(countPurposes(rows,state),{all:2,work:1,personal:1,ai:0});
  assert.equal(countStatuses(rows,state).all,1);
 });
 

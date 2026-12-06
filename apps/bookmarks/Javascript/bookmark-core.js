@@ -53,8 +53,8 @@
  }
  function safeWebUrl(url) {try {return ['http:','https:'].includes(new URL(url).protocol);}catch{return false;}}
  // 用途由原始資料夾與目前分類共同決定，避免把中榮項目誤歸為生活用途。
- function getBookmarkPurpose(entry){return ['work','personal'].includes(entry.purposeOverride)?entry.purposeOverride:String(entry.folder||'').split(' / ').includes('中榮')||['ai','work','dev'].includes(entry.category)?'work':'personal';}
- function countPurposes(entries,state={}){const counts={all:0,work:0,personal:0};for(const entry of selectBookmarks(entries,{...state,purpose:'all'})){counts.all++;counts[getBookmarkPurpose(entry)]++;}return counts;}
+ function getBookmarkPurpose(entry){return ['work','personal','ai'].includes(entry.purposeOverride)?entry.purposeOverride:String(entry.folder||'').split(' / ').includes('中榮')||['ai','work','dev'].includes(entry.category)?'work':'personal';}
+ function countPurposes(entries,state={}){const counts={all:0,work:0,personal:0,ai:0};for(const entry of selectBookmarks(entries,{...state,purpose:'all'})){counts.all++;counts[getBookmarkPurpose(entry)]++;}return counts;}
  // 以完整網址字串計數，不省略參數、大小寫或片段，也不直接合併資料。
  // 呼叫端應傳入已套用刪除紀錄的清單，讓已刪除書籤不影響重複判定。
  function countDuplicateUrls(entries){const counts=new Map();for(const entry of entries){if(typeof entry.url==='string'&&entry.url.trim())counts.set(entry.url,(counts.get(entry.url)||0)+1);}return counts;}
@@ -131,7 +131,7 @@
    const categoryOverrides={};
    if(data.categoryOverrides!==undefined){if(!data.categoryOverrides||typeof data.categoryOverrides!=='object'||Array.isArray(data.categoryOverrides))warning=true;else for(const [id,category] of Object.entries(data.categoryOverrides)){if(!['__proto__','constructor','prototype'].includes(id)&&CATEGORIES.some(c=>c.id===category))categoryOverrides[id]=category;else warning=true;}}
    const purposeOverrides={};
-   if(data.purposeOverrides!==undefined){if(!data.purposeOverrides||typeof data.purposeOverrides!=='object'||Array.isArray(data.purposeOverrides))warning=true;else for(const [id,purpose] of Object.entries(data.purposeOverrides)){if(id&&!['__proto__','constructor','prototype'].includes(id)&&['work','personal'].includes(purpose))purposeOverrides[id]=purpose;else warning=true;}}
+   if(data.purposeOverrides!==undefined){if(!data.purposeOverrides||typeof data.purposeOverrides!=='object'||Array.isArray(data.purposeOverrides))warning=true;else for(const [id,purpose] of Object.entries(data.purposeOverrides)){if(id&&!['__proto__','constructor','prototype'].includes(id)&&['work','personal','ai'].includes(purpose))purposeOverrides[id]=purpose;else warning=true;}}
    const statusOverrides={};
    if(data.statusOverrides!==undefined){if(!data.statusOverrides||typeof data.statusOverrides!=='object'||Array.isArray(data.statusOverrides))warning=true;else for(const [id,status] of Object.entries(data.statusOverrides)){if(!['__proto__','constructor','prototype'].includes(id)&&Object.hasOwn(STATUS,status))statusOverrides[id]=status;else warning=true;}}
    const urlChecks={};
@@ -149,7 +149,7 @@
   const workSubcategoryAssignments={...changes.workSubcategoryAssignments};const assigned=(changes.workSubcategories||[]).find(s=>s.id===workSubcategoryAssignments[entry.id]);if(category!=='original'&&assigned&&(assigned.category||'work')!==category)delete workSubcategoryAssignments[entry.id];
   return {...changes,categoryOverrides,...(changes.workSubcategoryAssignments?{workSubcategoryAssignments}:{})};
  }
- function updateBookmarkPurpose(changes,entry,purpose){if(!['auto','work','personal'].includes(purpose))throw new Error('請選擇有效的用途。');const purposeOverrides={...changes.purposeOverrides};if(purpose==='auto')delete purposeOverrides[entry.id];else purposeOverrides[entry.id]=purpose;return {...changes,purposeOverrides};}
+ function updateBookmarkPurpose(changes,entry,purpose){if(!['auto','work','personal','ai'].includes(purpose))throw new Error('請選擇有效的用途。');const purposeOverrides={...changes.purposeOverrides};if(purpose==='auto')delete purposeOverrides[entry.id];else purposeOverrides[entry.id]=purpose;return {...changes,purposeOverrides};}
  function updateBookmarkStatus(changes,entry,status){if(status!=='original'&&!Object.hasOwn(STATUS,status))throw new Error('請選擇有效的網址狀態。');const statusOverrides={...changes.statusOverrides};if(status==='original')delete statusOverrides[entry.id];else statusOverrides[entry.id]=status;return {...changes,statusOverrides};}
  function validWorkSubcategoryId(id){return typeof id==='string'&&/^work-sub-[a-zA-Z0-9-]{1,80}$/.test(id);}
  function normalizeWorkSubcategoryName(value){if(typeof value!=='string')throw new Error('請輸入分類名稱。');const name=value.normalize('NFC').trim();if(!name||name.length>40||/[\r\n\t]/.test(name))throw new Error('分類名稱請填寫 1 至 40 個字。');return name;}
@@ -171,7 +171,7 @@
   const categorized=category&&CATEGORIES.some(c=>c.id===category)&&(!String(e.folder||'').split(' / ').includes('中榮')||['ai','work','dev'].includes(category))?{...e,category}:e;
   const status=Object.hasOwn(changes.statusOverrides||{},e.id)?changes.statusOverrides[e.id]:null;
   const currentBase=status&&Object.hasOwn(STATUS,status)?{...categorized,status,code:0,reason:'手動標記：'+STATUS[status].label,statusSource:'manual'}:categorized;
-  const purpose=changes.purposeOverrides?.[e.id];const current=['work','personal'].includes(purpose)?{...currentBase,purposeOverride:purpose}:currentBase;
+  const purpose=changes.purposeOverrides?.[e.id];const current=['work','personal','ai'].includes(purpose)?{...currentBase,purposeOverride:purpose}:currentBase;
   const sub=(changes.workSubcategories||[]).find(c=>c.id===changes.workSubcategoryAssignments?.[e.id]);return sub&&current.category===(sub.category||'work')?{...current,workSubcategory:sub.id,workSubcategoryName:sub.name,workSubcategoryOrder:changes.workSubcategories.indexOf(sub)}:current;
  });}
  // 匯出 Chrome 可匯入的 Netscape HTML，並對名稱及網址做 HTML 跳脫。
@@ -180,7 +180,7 @@
   const escape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
   const timestamp=Math.floor(Date.now()/1000);
   const lines=['<!DOCTYPE NETSCAPE-Bookmark-file-1>','<!-- Exported from Melody Pan bookmarks. -->','<META HTTP-EQUIV="Content-Type" CONTENT="text/html; charset=UTF-8">',"<META HTTP-EQUIV=\"Content-Security-Policy\" CONTENT=\"default-src 'none'\">",'<TITLE>Melody Pan 書籤</TITLE>','<H1>Melody Pan 書籤</H1>','<DL><p>'];
-  for(const [purpose,label]of [['work','工作用途'],['personal','生活']]){
+  for(const [purpose,label]of [['work','工作用途'],['personal','生活'],['ai','AI']]){
    const rows=entries.filter(entry=>getBookmarkPurpose(entry)===purpose);if(!rows.length)continue;
    lines.push('    <DT><H3 ADD_DATE="'+timestamp+'">'+label+'</H3>','    <DL><p>');
    for(const category of CATEGORIES){const grouped=rows.filter(entry=>(CATEGORIES.some(c=>c.id===entry.category)?entry.category:'other')===category.id);if(!grouped.length)continue;
