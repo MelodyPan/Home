@@ -252,16 +252,17 @@ body[data-page=bookmarks] #toast{color:#fff;font-size:14px;font-weight:500;line-
      <div id="cloud-initialize" class="drive-initialize" hidden><div id="cloud-library-choice" hidden><label>選擇雲端書籤 <select id="cloud-library"></select></label><button id="cloud-open" class="soft-button" type="button">開啟</button></div><button id="cloud-new" class="soft-button" type="button">建立空白書籤</button><label class="soft-button cloud-import-label"><span id="cloud-import-title">匯入書籤資料檔</span><input id="cloud-import" type="file" accept=".txt,.json,application/json,text/plain"></label><p id="cloud-import-note" class="dialog-note">選擇 bookmarks-data.txt，確認書籤數量後才會上傳。</p></div>
      <div id="cloud-conflict" hidden><p>不同裝置有不同版本。請先下載需要留存的內容，再選擇要更新到當日檔案的版本。</p><label>選擇版本 <select id="cloud-version"></select></label><button id="cloud-download-version" class="soft-button" type="button">下載選取版本</button><button id="cloud-use-version" class="primary-button" type="button">使用選取版本</button></div>
     </section>
+    <section class="drive-section" aria-label="工作模式設定"><div class="drive-section-heading"><h3>工作模式</h3><button id="work-mode-toggle" class="soft-button" type="button" aria-pressed="false">開啟工作模式</button></div><p id="work-mode-status" class="dialog-note">顯示所有書籤；此設定只保存在這個瀏覽器。</p><p class="dialog-note">工作模式只隱藏生活書籤，不限制資料存取。</p></section>
     <section class="drive-section drive-cache-section" aria-label="本機暫存設定"><div class="drive-section-heading"><h3>本機暫存</h3><button id="cache-toggle" class="soft-button" type="button" disabled>啟用本機暫存</button></div><p id="cache-setting-status" class="dialog-note"></p></section>
    </section>
    <section class="drive-section drive-data-section" id="file-storage-bar" aria-labelledby="drive-data-title"><h3 id="drive-data-title">資料管理</h3><p class="dialog-note">可匯出書籤或保留完整備份；重新匯入會取代目前的雲端書籤。</p><span id="file-status" hidden>請先連接 Google Drive。</span><div class="drive-actions"><button id="check-info" class="soft-button" type="button" aria-haspopup="dialog" aria-controls="info-dialog">網址檢查與說明</button><button id="backup-unsaved" class="soft-button" hidden>下載未同步資料</button><button id="retry-file" class="soft-button" hidden>重試儲存</button><button id="reimport-data" class="soft-button" type="button" hidden>重新匯入</button><button id="export-data" class="soft-button" title="匯出所有未刪除書籤，依目前用途與分類整理，供 Chrome 匯入">匯出 Chrome 書籤</button><button id="export-json" class="soft-button" title="保留收藏、網址狀態與所有異動紀錄的完整 JSON 備份">備份 JSON</button></div></section>
  </dialog>
  <noscript><div class="no-script">請啟用 JavaScript，以使用書籤搜尋與分類功能。</div></noscript>
  <script type="application/json" id="bookmark-data">{"entries":[],"icons":{},"checkedAt":"1970-01-01T00:00:00.000Z"}</script>
- <script src="Javascript/site-config.js"></script><script src="Javascript/app-runtime.js"></script><script src="Javascript/bookmark-core.js?v=drag-order-20261130"></script>
- <script src="Javascript/bookmark-file.js?v=drag-order-20261130"></script>
+ <script src="Javascript/site-config.js"></script><script src="Javascript/app-runtime.js"></script><script src="Javascript/bookmark-core.js?v=work-mode-20261215"></script>
+ <script src="Javascript/bookmark-file.js?v=work-mode-20261215"></script>
  <script src="https://accounts.google.com/gsi/client" async defer></script>
  <script src="Javascript/bookmark-drive.js"></script><script src="Javascript/bookmark-cloud.js"></script><script src="Javascript/bookmark-login.js"></script><script src="Javascript/bookmark-cache.js"></script><script src="Javascript/bookmark-drive-ui.js"></script>
- <script src="Javascript/bookmark-quick.js?v=drag-order-20261130"></script><script src="Javascript/bookmark-check.js"></script><script src="Javascript/home.js?v=drag-order-20261130"></script>
+ <script src="Javascript/bookmark-quick.js?v=work-mode-20261215"></script><script src="Javascript/bookmark-check.js"></script><script src="Javascript/home.js?v=work-mode-20261215"></script>
 </body>
 </html>

@@ -54,6 +54,10 @@
  function safeWebUrl(url) {try {return ['http:','https:'].includes(new URL(url).protocol);}catch{return false;}}
  // 用途由原始資料夾與目前分類共同決定，避免把中榮項目誤歸為生活用途。
  function getBookmarkPurpose(entry){return ['work','personal','ai'].includes(entry.purposeOverride)?entry.purposeOverride:String(entry.folder||'').split(' / ').includes('中榮')||['ai','work','dev'].includes(entry.category)?'work':'personal';}
+ const WORK_MODE_KEY='melody-bookmarks-work-mode-v1';
+ function readWorkMode(storage){try{return storage?.getItem(WORK_MODE_KEY)==='true';}catch{return false;}}
+ function writeWorkMode(storage,enabled){try{if(!storage)return false;storage.setItem(WORK_MODE_KEY,enabled?'true':'false');return true;}catch{return false;}}
+ function visibleBookmarks(entries,workMode){return workMode?entries.filter(entry=>getBookmarkPurpose(entry)!=='personal'):entries.slice();}
  function countPurposes(entries,state={}){const counts={all:0,work:0,personal:0,ai:0};for(const entry of selectBookmarks(entries,{...state,purpose:'all'})){counts.all++;counts[getBookmarkPurpose(entry)]++;}return counts;}
  // 以完整網址字串計數，不省略參數、大小寫或片段，也不直接合併資料。
  // 呼叫端應傳入已套用刪除紀錄的清單，讓已刪除書籤不影響重複判定。
@@ -205,5 +209,5 @@
  const shippedIcons=Object.freeze({'chatgpt.com':'images/icons/chatgpt.ico','www.chatgpt.com':'images/icons/chatgpt.ico','chat.openai.com':'images/icons/chatgpt.ico','gemini.google.com':'images/icons/gemini.png'});
  function bookmarkIconSources(raw,icons={}){let url;try{url=new URL(raw);}catch{return [];}if(!['http:','https:'].includes(url.protocol)||url.username||url.password)return [];const embedded=Object.hasOwn(icons,raw)?icons[raw]:null;return [...(Object.hasOwn(shippedIcons,url.hostname)?[shippedIcons[url.hostname]]:[]),...(validEmbeddedIcon(embedded)?[embedded]:[]),new URL('/favicon.ico',url).href];}
 
- return {countDuplicateUrls,updateBookmarkDetails,batchUpdateBookmarkCategories,extractBookmarkIcons,bookmarkIconSources,orderedCategories,moveCategory,moveWorkSubcategory,prioritizeWorkSearchResults,CATEGORIES,STATUS,FAVORITES_KEY,LIBRARY_KEY,decode,parseBookmarks,classify,safeWebUrl,getBookmarkPurpose,countPurposes,selectBookmarks,listOriginalFolders,countStatuses,loadFavorites,createManualBookmark,loadLibraryChanges,mergeLibrary,updateBookmarkCategory,updateBookmarkPurpose,updateBookmarkStatus,createChromeBookmarkHtml,createWorkSubcategory,renameWorkSubcategory,removeWorkSubcategory,assignWorkSubcategory};
+ return {visibleBookmarks,readWorkMode,writeWorkMode,countDuplicateUrls,updateBookmarkDetails,batchUpdateBookmarkCategories,extractBookmarkIcons,bookmarkIconSources,orderedCategories,moveCategory,moveWorkSubcategory,prioritizeWorkSearchResults,CATEGORIES,STATUS,FAVORITES_KEY,LIBRARY_KEY,decode,parseBookmarks,classify,safeWebUrl,getBookmarkPurpose,countPurposes,selectBookmarks,listOriginalFolders,countStatuses,loadFavorites,createManualBookmark,loadLibraryChanges,mergeLibrary,updateBookmarkCategory,updateBookmarkPurpose,updateBookmarkStatus,createChromeBookmarkHtml,createWorkSubcategory,renameWorkSubcategory,removeWorkSubcategory,assignWorkSubcategory};
 });
