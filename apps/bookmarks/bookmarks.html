@@ -182,6 +182,32 @@ body[data-page=bookmarks] #toast{color:#fff;font-size:14px;font-weight:500;line-
 }
 </style>
  <link rel="stylesheet" href="src/cozy-theme.css">
+ <style>
+ /* 工作模式維持既有版面，僅切換這個書籤網站的配色。 */
+ body[data-page="bookmarks"][data-work-mode="on"]{--cozy-bg:#eef5fc;--cozy-paper:#fbfdff;--cozy-ink:#29435c;--cozy-muted:#58738d;--cozy-line:#d2e1ef;--cozy-plum:#477dab;--cozy-shadow:0 6px 24px #365d800d;--blue:#477dab;--blue-dark:#315f88;background:radial-gradient(ellipse at 90% 0,#d9eafb 0,transparent 40%),radial-gradient(ellipse at 5% 70%,#dceffa 0,transparent 42%),var(--cozy-bg)}
+ body[data-page="bookmarks"][data-work-mode="on"] .sidebar{background:linear-gradient(180deg,#f6faff,#eaf3fc);border-color:#d2e1ef}
+ body[data-page="bookmarks"][data-work-mode="on"] .sidebar .brand{border-color:#c9dceb}
+ body[data-page="bookmarks"][data-work-mode="on"] :is(.topbar,.file-storage-bar,.save-indicator){background:#f9fcff;border-color:#d2e1ef;color:#506f89}
+ body[data-page="bookmarks"][data-work-mode="on"] :is(.nav-label,.nav-button,.section-caption h2,.library-toolbar h2,.dialog-heading h2,dialog h2,#drive-dialog .drive-section h3){color:#416987}
+ body[data-page="bookmarks"][data-work-mode="on"] .nav-button:hover{background:#e5f1fc;border-color:#c7ddee}
+ body[data-page="bookmarks"][data-work-mode="on"] :is(.nav-primary .nav-button.active,.nav-button[data-purpose="work"].active){background:linear-gradient(115deg,#477eac,#3f6f9d);border-color:#477eac;color:#fff}
+ body[data-page="bookmarks"][data-work-mode="on"] :is(.add-button,.primary-button){background:linear-gradient(125deg,#4d8abd,#3e6f9e);border-color:#477eac;color:#fff;box-shadow:0 4px 12px #477eac20}
+ body[data-page="bookmarks"][data-work-mode="on"] :is(.add-button,.primary-button):hover:enabled{background:linear-gradient(125deg,#3e78aa,#355f8c)}
+ body[data-page="bookmarks"][data-work-mode="on"] :is(.soft-button,.outline-button,.more-filters,.mobile-toggle){background:#f6fbff;border-color:#c2d8eb;color:#456e92}
+ body[data-page="bookmarks"][data-work-mode="on"] :is(.soft-button,.outline-button,.more-filters,.mobile-toggle):hover:enabled{background:#e7f2fb;border-color:#9fc2df}
+ body[data-page="bookmarks"][data-work-mode="on"] #quick-purpose-filters{background:#f9fcff;border-color:#cfe0ef}
+ body[data-page="bookmarks"][data-work-mode="on"] #quick-purpose-filters button{color:#4f7190}
+ body[data-page="bookmarks"][data-work-mode="on"] #quick-purpose-filters button[aria-pressed="true"]{background:#4d80ad;color:#fff}
+ body[data-page="bookmarks"][data-work-mode="on"] :is(.search-wrap,.advanced-filters,.layout-switch,.empty-state){background:#f9fcff;border-color:#cbdfee;color:#4d6f8c}
+ body[data-page="bookmarks"][data-work-mode="on"] :is(.search-wrap input,.search-wrap>.icon,.library-toolbar p,.nav-label,.topbar p){color:#55728d}
+ body[data-page="bookmarks"][data-work-mode="on"] :is(.purpose-chip,.status-chip,.layout-switch button){border-color:#cbdfee;color:#4e7190}
+ body[data-page="bookmarks"][data-work-mode="on"] :is(.purpose-chip,.status-chip,.layout-switch button)[aria-pressed="true"]{background:#4d80ad;border-color:#4d80ad;color:#fff}
+ body[data-page="bookmarks"][data-work-mode="on"] dialog{background:#fbfdff;border-color:#cbdfee;color:#29435c;box-shadow:0 24px 90px #294d7033}
+ body[data-page="bookmarks"][data-work-mode="on"] dialog::backdrop{background:#294b6860}
+ body[data-page="bookmarks"][data-work-mode="on"] dialog :is(input,select,textarea){background:#f6fbff;border-color:#cbdfee;color:#29435c}
+ body[data-page="bookmarks"][data-work-mode="on"] :is(.quick-drag-handle,.active-filters,.filter-count){background:#e3f0fb;border-color:#bed7ec;color:#476e91}
+ body[data-page="bookmarks"][data-work-mode="on"] :is(button,a,input,select,textarea):focus-visible{outline-color:#4183b8}
+ </style>
 </head>
 <body data-page="bookmarks" data-bookmarks-loading>
  <div id="bookmark-startup" class="bookmark-startup" role="status" aria-live="polite"><div class="bookmark-startup-content"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C9 3 6 3 3 4v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1Zm0 0v15"/></svg><p>正在載入書籤…</p><noscript>請啟用 JavaScript 以使用書籤網站。</noscript></div></div>
@@ -259,10 +285,10 @@ body[data-page=bookmarks] #toast{color:#fff;font-size:14px;font-weight:500;line-
  </dialog>
  <noscript><div class="no-script">請啟用 JavaScript，以使用書籤搜尋與分類功能。</div></noscript>
  <script type="application/json" id="bookmark-data">{"entries":[],"icons":{},"checkedAt":"1970-01-01T00:00:00.000Z"}</script>
- <script src="Javascript/site-config.js"></script><script src="Javascript/app-runtime.js"></script><script src="Javascript/bookmark-core.js?v=work-mode-20261215"></script>
- <script src="Javascript/bookmark-file.js?v=work-mode-20261215"></script>
+ <script src="Javascript/site-config.js"></script><script src="Javascript/app-runtime.js"></script><script src="Javascript/bookmark-core.js?v=work-colors-20261215"></script>
+ <script src="Javascript/bookmark-file.js?v=work-colors-20261215"></script>
  <script src="https://accounts.google.com/gsi/client" async defer></script>
  <script src="Javascript/bookmark-drive.js"></script><script src="Javascript/bookmark-cloud.js"></script><script src="Javascript/bookmark-login.js"></script><script src="Javascript/bookmark-cache.js"></script><script src="Javascript/bookmark-drive-ui.js"></script>
- <script src="Javascript/bookmark-quick.js?v=work-mode-20261215"></script><script src="Javascript/bookmark-check.js"></script><script src="Javascript/home.js?v=work-mode-20261215"></script>
+ <script src="Javascript/bookmark-quick.js?v=work-colors-20261215"></script><script src="Javascript/bookmark-check.js"></script><script src="Javascript/home.js?v=work-colors-20261215"></script>
 </body>
 </html>
